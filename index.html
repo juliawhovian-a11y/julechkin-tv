@@ -1711,7 +1711,10 @@ $("go").addEventListener("click", () => {
     $("startinfo").innerHTML = `<span class="warn">Ни в одном блоке сетки нет рабочих ссылок. Замените заглушки в блоке SHOWS.</span>`;
     return;
   }
-  playNext();
+  // Start the first VK iframe immediately inside this click handler.
+  // Showing the channel bumper first would consume Safari's user-activation window
+  // and VK would then wait for a second manual Play click.
+  startNext();
 });
 
 initBrand();
@@ -1723,7 +1726,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=20', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=21', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

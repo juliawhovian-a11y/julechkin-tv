@@ -257,7 +257,7 @@ const GRID = [
 // 2б) РЕКЛАМНЫЕ ПАУЗЫ между сериями.
 //    Ролик с рекламой в ВК длинный (30–40 минут), поэтому страница берёт из него короткие куски
 //    по таймкодам и показывает в паузе. Один кусок — около targetSeconds секунд.
-//    mode: "episode" — после каждой серии, "block" — только после блока серий, "off" — без рекламы.
+//    mode: "block" — после каждой серии, "block" — только после блока серий, "off" — без рекламы.
 //    length — общая длительность ролика ("38:20"), chapters — таймкоды начала рекламных блоков из описания ролика.
 const ADS = {
   mode: "block",
@@ -982,7 +982,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=8', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=9', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

@@ -32,74 +32,6 @@
   #bar .next{text-align:right;font-size:clamp(13px,1.4vw,17px);color:#cfd3dc}
   #bar .next b{color:#ffcf33}
 
-  /* ---------- чат-перебивка перед рекламой ---------- */
-  #adChat{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:3vh 4vw;box-sizing:border-box;
-          overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;
-          background:radial-gradient(ellipse at 50% 42%,#6827b4 0%,#32106f 52%,#090516 100%);
-          transition:opacity .28s,visibility 0s .28s}
-  #adChat.on{opacity:1;visibility:visible;transition:opacity .28s}
-  #adChat::before{content:"";position:absolute;inset:-40%;opacity:.48;
-    background:repeating-conic-gradient(from 6deg at 50% 50%,rgba(255,205,36,.18) 0deg 7deg,transparent 7deg 14deg);
-    animation:chatRays 38s linear infinite}
-  #adChat::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.24;
-    background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.32) 3px 4px)}
-  @keyframes chatRays{to{transform:rotate(360deg)}}
-  .chat-window{position:relative;z-index:1;width:min(760px,94vw);max-height:88vh;overflow:hidden;
-    border:2px solid rgba(255,211,45,.9);border-radius:18px;background:rgba(12,10,28,.94);
-    box-shadow:0 0 0 7px rgba(255,255,255,.07),0 22px 70px rgba(0,0,0,.55)}
-  .chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;
-    background:linear-gradient(100deg,#ffcf33,#ff8a00);color:#241044;font-weight:950;letter-spacing:.1em;
-    font-size:clamp(12px,1.5vw,16px);text-transform:uppercase}
-  .chat-brand{display:flex;align-items:center;gap:10px}
-  .chat-brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;
-    background:#35106f;color:#ffdc43;font:1000 18px/1 Impact,sans-serif;transform:rotate(-6deg);
-    box-shadow:0 3px 0 rgba(0,0,0,.2)}
-  .chat-live{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.13em}
-  .chat-live i{width:8px;height:8px;border-radius:50%;background:#20b86a;box-shadow:0 0 9px #20b86a}
-  .chat-title{padding:18px 22px 7px;color:#ffd63e;font:900 clamp(18px,2.4vw,25px)/1.1 "Arial Black",Impact,sans-serif;
-    letter-spacing:.06em;text-transform:uppercase;text-shadow:0 2px 0 #7d31ca}
-  .chat-status{padding:0 22px 14px;color:#a99ac5;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
-  .chat-messages{display:flex;flex-direction:column;gap:10px;padding:8px 22px 22px;min-height:clamp(250px,42vh,410px)}
-  .chat-line{display:flex;align-items:flex-end;gap:9px;opacity:0;transform:translateY(14px) scale(.98);animation:chatMessage .42s cubic-bezier(.2,.8,.2,1) forwards}
-  .chat-line.from-right{justify-content:flex-end}
-  .chat-line:nth-child(1){animation-delay:.45s}
-  .chat-line:nth-child(2){animation-delay:1.35s}
-  .chat-line:nth-child(3){animation-delay:2.25s}
-  .chat-line:nth-child(4){animation-delay:3.15s}
-  .chat-line:nth-child(5){animation-delay:4.05s}
-  @keyframes chatMessage{to{opacity:1;transform:translateY(0) scale(1)}}
-  .chat-avatar{flex:0 0 32px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
-    color:#2b1050;background:#ffd43b;font:900 12px/1 system-ui,sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.22)}
-  .from-right .chat-avatar{order:2;background:#ff8a00;color:#241044}
-  .chat-bubble{max-width:min(78%,540px);padding:11px 15px;border-radius:14px 14px 14px 4px;
-    background:#f2ecff;color:#21113c;font:650 clamp(13px,1.55vw,16px)/1.35 system-ui,sans-serif;
-    box-shadow:0 5px 0 rgba(0,0,0,.2)}
-  .from-right .chat-bubble{border-radius:14px 14px 4px 14px;background:#ffe17a}
-  .chat-sender{display:block;margin-bottom:4px;color:#7843aa;font-size:10px;font-weight:900;letter-spacing:.11em;text-transform:uppercase}
-  .from-right .chat-sender{color:#995000}
-  .chat-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;
-    border-top:1px solid rgba(255,211,45,.22);color:#b9a7d8;font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
-  .chat-foot strong{color:#ffd43b}
-  .chat-dots{display:inline-flex;gap:4px;margin-left:4px;vertical-align:middle}
-  .chat-dots i{width:5px;height:5px;border-radius:50%;background:#ffd43b;animation:chatDot .85s ease-in-out infinite}
-  .chat-dots i:nth-child(2){animation-delay:.12s}.chat-dots i:nth-child(3){animation-delay:.24s}
-  @keyframes chatDot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
-  @media(max-width:600px){
-    #adChat{padding:2vh 3vw}
-    .chat-window{width:96vw;border-radius:13px}
-    .chat-head{padding:11px 13px}
-    .chat-title{padding:15px 16px 6px}
-    .chat-status{padding:0 16px 10px}
-    .chat-messages{padding:8px 14px 17px;min-height:clamp(270px,48vh,390px);gap:9px}
-    .chat-foot{padding:9px 13px;font-size:9px}
-    .chat-bubble{padding:10px 12px}
-  }
-  @media(prefers-reduced-motion:reduce){
-    #adChat::before{animation:none}
-    .chat-line{animation:none;opacity:1;transform:none}
-    .chat-dots i{animation:none}
-  }
-
   /* ---------- классическая рекламная перебивка ---------- */
   #adSlate{position:fixed;inset:0;z-index:41;display:flex;flex-direction:column;justify-content:center;align-items:center;
     padding:4vh 5vw 0;box-sizing:border-box;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;
@@ -353,40 +285,6 @@
   <div class="next" id="nextInfo"></div>
 </div>
 
-<div id="adChat" aria-hidden="true">
-  <div class="chat-window">
-    <div class="chat-head">
-      <div class="chat-brand"><span class="chat-brand-mark">J!</span><span>Julechkin-TV · служебный чат</span></div>
-      <span class="chat-live"><i></i> В ЭФИРЕ</span>
-    </div>
-    <div class="chat-title">Переговоры за кулисами</div>
-    <div class="chat-status">Закрытая линия · Минск · соединение установлено</div>
-    <div class="chat-messages">
-      <div class="chat-line">
-        <span class="chat-avatar">РД</span>
-        <div class="chat-bubble"><span class="chat-sender">Режиссёр эфира</span>Как там эфир? Всё ещё смотрят?</div>
-      </div>
-      <div class="chat-line from-right">
-        <div class="chat-bubble"><span class="chat-sender">Рекламный отдел</span>Судя по тишине — все затаили дыхание.</div>
-        <span class="chat-avatar">AD</span>
-      </div>
-      <div class="chat-line">
-        <span class="chat-avatar">РД</span>
-        <div class="chat-bubble"><span class="chat-sender">Режиссёр эфира</span>Тогда самое время включить рекламу.</div>
-      </div>
-      <div class="chat-line from-right">
-        <div class="chat-bubble"><span class="chat-sender">Рекламный отдел</span>Уже запускаю. Сделаем вид, что так и задумано.</div>
-        <span class="chat-avatar">AD</span>
-      </div>
-      <div class="chat-line">
-        <span class="chat-avatar">РД</span>
-        <div class="chat-bubble"><span class="chat-sender">Режиссёр эфира</span>Отлично. И верните нам зрителей после паузы.</div>
-      </div>
-    </div>
-    <div class="chat-foot"><span>★ JULECHKIN-TV ★</span><span>Возвращаемся после рекламы <strong>→</strong></span></div>
-  </div>
-</div>
-
 <div id="adSlate" aria-hidden="true">
   <div class="ad-slate-brand"><span class="ad-slate-mark">J!</span><span>Julechkin-TV</span></div>
   <div class="ad-slate-tag">СЛУЖБА ВЕЩАНИЯ · 24/7</div>
@@ -540,6 +438,45 @@ const SHOWS = {
   ],
   "Космический призрак": [
     ...vk(-90260205, 0, [456243454,456243450,456243446,456243440,456243436,456243424,456243419,456243413,456243407,456243402,456243397,456243390,456243386,456243381,456243375,456243369,456243362,456243317,456243287,456243304,456243273,456243265,456243255,456243175,456243170,456243164,456243159,456243152,456243146,456243141,456243134,456243129,456243122,456243114,456243109,456243104,456243099])
+  ],
+  "Утиные истории": [
+    ...rev(vk(-155284657, 0, [456245469,456245419,456245387,456245355,456245328,456245296,456245267,456245212,456245063,456244996,456244936,456244882,
+      456244834,456244784,456244745,456244707,456244651,456244612,456244583,456244499,456244468,456244425,456244390,456244362,
+      456244321,456244281,456244223,456244187,456244142,456244093,456244041,456243994,456243937,456243859,456243826,456243790,
+      456243755,456243732,456243706,456243682,456243677,456243652,456243629,456243603,456243578,456243541,456243517,456243494,
+      456243462,456243423,456243389,456243363,456243338,456243283,456243226,456243196,456243164,456243129,456243096,456243060,
+      456243028,456243001,456242971,456242910,456242872,456242848,456242846,456242814,456242786,456242759,456242734,456242707,
+      456242683,456242658,456242639,456242621,456242601,456242580,456242554,456242534,456242515,456242504,456242484,456242458,
+      456242426,456242403,456242371,456242318,456242290,456242274,456242254,456242234,456242166,]))
+  ],
+  "Чёрный плащ": (() => {
+    const starts = ["0:00:00","0:22:10","0:43:12","1:04:20","1:25:36","1:46:49","2:07:55","2:29:00","2:50:05","3:11:16","3:32:37","3:53:47","4:14:56","4:36:08","4:57:16","5:18:27","5:39:32","6:00:52","6:21:52","6:43:05","7:04:08","7:25:16","7:46:27","8:07:35","8:28:48","8:49:52","9:11:01","9:32:10","9:53:22","10:14:31","10:35:41","10:56:51","11:17:59","11:39:06","12:00:12","12:21:18","12:42:25","13:03:40","13:24:45","13:45:48","14:06:59","14:28:11","14:49:21","15:10:26","15:31:32","15:52:39","16:13:46","16:34:53","16:56:00","17:17:10","17:38:19","17:59:29","18:20:36","18:41:45","19:02:52","19:24:04","19:45:16","20:06:29","20:27:36","20:48:47","21:09:58","21:31:02","21:52:17","22:13:27","22:34:35","22:55:44","23:16:56","23:37:56","23:59:04","24:20:09","24:41:21","25:02:26","25:23:28","25:44:36","26:05:44","26:26:58","26:48:10","27:09:20","27:30:31","27:51:39","28:12:46","28:33:54","28:55:06","29:16:13","29:37:17","29:58:20","30:19:22","30:40:31","31:01:43","31:22:54","31:44:01"];
+    const video = { oid: "-213978958", id: "456249354", hash: "" };
+    return starts.map((time, index) => ({
+      v: video,
+      start: toSec(time),
+      end: index + 1 < starts.length ? toSec(starts[index + 1]) : undefined,
+      title: "Серия " + (index + 1)
+    }));
+  })(),
+  "Дятел Вуди": [
+    ...rev(vk(-105044494, 0, [456239155,456239153,456239152,456239151,456239150,456239149,456239148,456239147,456239146,456239145,456239144,456239142,
+      456239141,456239140,456239138,456239136,456239126,456239125,456239124,456239123,456239121,456239119,456239118,456239117,
+      456239116,456239115,456239114,456239113,456239112,456239111,456239110,456239109,456239108,456239107,456239106,456239105,
+      456239103,456239102,456239101,456239099,456239093,456239092,456239091,456239090,456239089,456239088,456239087,456239086,
+      456239084,456239083,456239079,456239078,456239074,456239073,456239072,456239071,456239070,456239068,456239065,456239063,
+      456239062,456239061,456239060,456239059,456239058,456239057,456239056,456239054,456239053,456239052,456239051,456239050,
+      456239049,456239048,456239047,456239044,456239043,456239042,456239041,456239040,456239037,456239036,456239035,456239033,
+      456239032,456239031,456239030,456239029,456239027,456239026,456239024,456239021,456239020,456239019,456239018,456239017,
+      171743117,171743116,171743115,171743114,171743112,171743111,171743108,171728860,171728782,456239133,456239131,171728763,
+      456239128,171728758,171728749,171728746,456239135,171728708,171728700,171728698,171728676,171728675,171728660,171728656,
+      171728623,171728621,171728620,171728600,171728598,171728583,171728580,171713782,171713778,171713773,171713762,171713760,
+      171713757,171713753,171713748,171713744,171713741,171665210,171665193,171665179,171665152,171665147,171665138,171665104,
+      171665081,171665071,171665065,171665052,171665042,171665038,171665036,171665032,171665025,171665014,171603658,171603653,
+      171603643,171603639,171602476,171602458,171602433,171602383,171538544,171538543,171538561,171538535,171538513,171538514,
+      171537775,171537769,171537756,171537755,171537725,171537723,171537719,171537708,171537707,171537630,171537671,171537420,
+      171537415,171537326,171537316,171506979,171506975,171506960,171506959,171506951,171506947,171506930,171506931,171497941,
+      171497937,171497916,171497887,171497868,]))
   ]
 };
 
@@ -621,7 +558,10 @@ const WEEKLY_GRIDS = {
     { time: "00:45", show: "Жизнь с Луи", count: 2 },
     { time: "01:30", show: "Крутые бобры", count: 2 },
     { time: "02:15", show: "Космический призрак", count: 2 },
-    { time: "03:00", show: "Команда Фастфуд", count: 2 }
+    { time: "03:00", show: "Команда Фастфуд", count: 2 },
+    { time: "09:00", show: "Дятел Вуди", count: 2 },
+    { time: "14:00", show: "Утиные истории", count: 2 },
+    { time: "03:45", show: "Чёрный плащ", count: 2 }
   ],
   tueFri: [
     { time: "10:30", show: "Барашек Шон", count: 2 },
@@ -646,7 +586,10 @@ const WEEKLY_GRIDS = {
     { time: "00:45", show: "Доктор Кто", count: 2 },
     { time: "01:30", show: "Человек-паук", count: 2 },
     { time: "02:15", show: "Зена — королева воинов", count: 2 },
-    { time: "03:00", show: "Осборны", count: 2 }
+    { time: "03:00", show: "Осборны", count: 2 },
+    { time: "09:00", show: "Дятел Вуди", count: 2 },
+    { time: "14:00", show: "Утиные истории", count: 2 },
+    { time: "03:45", show: "Чёрный плащ", count: 2 }
   ],
   wedSat: [
     { time: "10:30", show: "Детки из класса 402", count: 2 },
@@ -671,7 +614,10 @@ const WEEKLY_GRIDS = {
     { time: "00:45", show: "Зена — королева воинов", count: 2 },
     { time: "01:30", show: "Команда Фастфуд", count: 2 },
     { time: "02:15", show: "Байки из склепа", count: 2 },
-    { time: "03:00", show: "Крутые бобры", count: 2 }
+    { time: "03:00", show: "Крутые бобры", count: 2 },
+    { time: "09:00", show: "Дятел Вуди", count: 2 },
+    { time: "14:00", show: "Утиные истории", count: 2 },
+    { time: "03:45", show: "Чёрный плащ", count: 2 }
   ],
   sunday: [
     { time: "10:30", show: "Барашек Шон", count: 2 },
@@ -696,7 +642,10 @@ const WEEKLY_GRIDS = {
     { time: "00:45", show: "Человек-паук", count: 2 },
     { time: "01:30", show: "Жизнь с Луи", count: 2 },
     { time: "02:15", show: "Доктор Кто", count: 2 },
-    { time: "03:00", show: "Осборны", count: 2 }
+    { time: "03:00", show: "Осборны", count: 2 },
+    { time: "09:00", show: "Дятел Вуди", count: 2 },
+    { time: "14:00", show: "Утиные истории", count: 2 },
+    { time: "03:45", show: "Чёрный плащ", count: 2 }
   ]
 };
 
@@ -815,7 +764,8 @@ const ADS = {
 //    Если страницу включили позже, фильм всё равно начнётся, пока не прошло lateMinutes минут.
 //    Фильмы идут по кругу, по одному в день, в том порядке, в каком записаны.
 const MOVIES = {
-  time: "21:00",
+  time: "23:00",
+  label: "КИНО В 21:00",
   timezone: "Europe/Minsk",
   lateMinutes: 120,
   list: [
@@ -856,9 +806,23 @@ const MOVIES = {
     "video-155313350_456240924",
     "video260926392_456239307",
     "video-184447514_456242899",
-    "video-166348762_456240382"
+    "video-166348762_456240382",
+    "video-112269642_456242479",
+    "video-227283941_456240052",
+    "video-111429459_456245402",
+    "video-215827213_456239136",
+    "video-223579077_456240130",
+    "video-213555101_456241474",
+    "video-240424115_456239450"
   ],
   titles: {
+    "video-112269642_456242479": "Школа рока",
+    "video-227283941_456240052": "Каспер",
+    "video-111429459_456245402": "Годзилла",
+    "video-215827213_456239136": "Семейка Тенненбаум",
+    "video-223579077_456240130": "Пятый элемент",
+    "video-213555101_456241474": "Стюарт Литтл 2",
+    "video-240424115_456239450": "Двое: я и моя тень",
     "video-184447514_456242899": "Полёт навигатора",
     "video-166348762_456240382": "Американский психопат"
   }
@@ -1183,10 +1147,8 @@ function onEpisodeEnded(){
 }
 
 function playAd(){
-  // Три типа фирменной перебивки: чат, классическая заставка или видео с котиками.
-  const choice = Math.random();
-  if (choice < 1 / 3) showAdChat(() => playAdNow());
-  else if (choice < 2 / 3) showAdSlate(() => playAdNow());
+  // Два типа фирменной перебивки: классическая заставка или стоп-моушен с котиками.
+  if (Math.random() < 0.5) showAdSlate(() => playAdNow());
   else showAdVideo(() => playAdNow());
 }
 
@@ -1255,7 +1217,7 @@ function showAdVideo(done){
 
   list.textContent = "";
   const upcoming = [];
-  if (movieDue()) upcoming.push({ time: MOVIES.time, title: "Кино дня" });
+  if (movieDue()) upcoming.push({ time: MOVIES.time, title: MOVIES.label || "КИНО В 21:00" });
   for (let k = 1; k <= GRID.length && upcoming.length < 4; k++){
     const block = GRID[(blockIdx + k) % GRID.length];
     if (hasEpisodes(block)) upcoming.push({ time: block.time, title: block.show });
@@ -1350,35 +1312,15 @@ function showAdSlate(done){
   }, 6600);
 }
 
-function showAdChat(done){
-  clearTimeout(adChatTimer);
-  const panel = $("adChat");
-  if (!panel){ done(); return; }
-  document.body.classList.add("ad", "chat-break");
-  panel.classList.remove("on");
-  void panel.offsetWidth;
-  panel.classList.add("on");
-  adChatTimer = setTimeout(() => {
-    panel.classList.remove("on");
-    document.body.classList.remove("chat-break");
-    adChatTimer = null;
-    done();
-  }, 6600);
-}
-
 function hideAdIntros(){
-  clearTimeout(adChatTimer);
   clearTimeout(adSlateTimer);
   clearTimeout(adVideoTimer);
-  adChatTimer = null;
   adSlateTimer = null;
   adVideoTimer = null;
-  const chat = $("adChat");
   const slate = $("adSlate");
   const videoPanel = $("adVideoBreak");
   const sprite = $("adCatsSprite");
   const audio = $("adCatsAudio");
-  if (chat) chat.classList.remove("on");
   if (slate) slate.classList.remove("on");
   if (videoPanel) videoPanel.classList.remove("on");
   if (sprite) sprite.classList.remove("play");
@@ -1386,7 +1328,7 @@ function hideAdIntros(){
     audio.pause();
     try { audio.currentTime = 0; } catch(e) {}
   }
-  document.body.classList.remove("chat-break", "slate-break", "video-break");
+  document.body.classList.remove("slate-break", "video-break");
 }
 function playAdNow(){
   clearTimeout(errTimer);
@@ -1503,12 +1445,25 @@ function nowIn(tz){
   }
 }
 
+function movieWindowDay(t){
+  const start = toMin(MOVIES.time);
+  const end = start + MOVIES.lateMinutes;
+  if (end > 1440 && t.mins < start && t.mins < end - 1440){
+    const previous = new Date(t.day + "T12:00:00Z");
+    previous.setUTCDate(previous.getUTCDate() - 1);
+    return previous.toISOString().slice(0,10);
+  }
+  return t.day;
+}
+
 function movieDue(){
   if (!MOVIES.list.length) return false;
   const t = nowIn(MOVIES.timezone);
   const start = toMin(MOVIES.time);
-  if (t.mins < start || t.mins >= start + MOVIES.lateMinutes) return false;
-  return store.get("movieDay", "") !== t.day;
+  const end = start + MOVIES.lateMinutes;
+  const inWindow = t.mins >= start || (end > 1440 && t.mins < end - 1440);
+  if (!inWindow) return false;
+  return store.get("movieDay", "") !== movieWindowDay(t);
 }
 
 function playMovie(){
@@ -1518,7 +1473,7 @@ function playMovie(){
     title: (MOVIES.titles || {})[source] || `Фильм ${index + 1}`
   })).filter(item => item.v);
   if (!list.length) return false;
-  store.set("movieDay", nowIn(MOVIES.timezone).day);
+  store.set("movieDay", movieWindowDay(nowIn(MOVIES.timezone)));
   const i = (ptr["__movie"] || 0) % list.length;
   ptr["__movie"] = (i + 1) % list.length;
   store.set("ptr", ptr);
@@ -1552,8 +1507,8 @@ function playMovie(){
   stage.appendChild(f);
 
   const nxt = queue[0] ? queue[0].show : (nextBlockInfo() || {}).show;
-  $("nowTitle").textContent = movie.title;
-  $("nowSub").textContent = `Кино в ${MOVIES.time} · фильм ${i + 1} из ${list.length}`;
+  $("nowTitle").textContent = MOVIES.label || "КИНО В 21:00";
+  $("nowSub").textContent = `${movie.title} · ${MOVIES.time} · фильм ${i + 1} из ${list.length}`;
   $("nextInfo").innerHTML = nxt ? `После фильма: <b>${nxt}</b>` : "";
   flashOverlay();
   return true;
@@ -1561,12 +1516,11 @@ function playMovie(){
 
 // ---------- заставка «Далее на …» ----------
 let bumperTimer = null, bumperDone = null;
-let adChatTimer = null;
 let adSlateTimer = null;
 let adVideoTimer = null;
 
 function peekNext(){
-  if (movieDue()) return { title: "Вечерний фильм", sub: `${MOVIES.time} · кино дня` };
+  if (movieDue()) return { title: MOVIES.label || "КИНО В 21:00", sub: `${MOVIES.time} · фильм дня` };
   let it = queue[0];
   if (!it){
     const b = nextBlockInfo();
@@ -1660,7 +1614,7 @@ function updateGuide(){
   if (heading) heading.textContent = `Программа передач · ${minskWeekdayLabel()}`;
   $("rows").innerHTML = GRID.map((b, i) =>
     `<div class="row ${i === blockIdx ? "cur" : ""}"><span class="t">${b.time}</span><span>${b.show}</span><span class="c">${b.count} ${plural(b.count)}</span></div>`
-  ).join("") + (MOVIES.list.length ? `<div class="row"><span class="t">${MOVIES.time}</span><span>Фильм</span><span class="c">раз в день</span></div>` : "");
+  ).join("") + (MOVIES.list.length ? `<div class="row"><span class="t">${MOVIES.time}</span><span>${MOVIES.label || "КИНО В 21:00"}</span><span class="c">раз в день</span></div>` : "");
 }
 
 function flashOverlay(){
@@ -1730,7 +1684,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=18', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=19', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

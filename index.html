@@ -625,10 +625,36 @@ function pickBlockByClock(){
   return idx;
 }
 
-// VK-плеер: просим запускать каждый ролик со звуком и полной громкостью.
+// VK-плеер: VK иногда сбрасывает громкость при старте/переключении ролика.
+// Повторно выставляем максимум после инициализации и восстанавливаем звук при volumechange.
+const volumeGuardPlayers = new WeakSet();
+
 function forceFullVolume(player){
-  try { if (typeof player.setVolume === "function") player.setVolume(1); } catch(e) {}
-  try { if (typeof player.unmute === "function") player.unmute(); } catch(e) {}
+  const apply = () => {
+    try { if (typeof player.setVolume === "function") player.setVolume(1); } catch(e) {}
+    try { if (typeof player.unmute === "function") player.unmute(); } catch(e) {}
+  };
+
+  apply();
+  // Команда сразу после создания плеера может прийти до полной инициализации аудио.
+  setTimeout(apply, 200);
+  setTimeout(apply, 800);
+
+  if (volumeGuardPlayers.has(player)) return;
+  volumeGuardPlayers.add(player);
+
+  try {
+    if (typeof player.on !== "function") return;
+    const reapply = () => setTimeout(apply, 150);
+    player.on("inited", reapply);
+    player.on("started", reapply);
+    player.on("resumed", reapply);
+    player.on("volumechange", state => {
+      const volume = state && Number(state.volume);
+      const muted = state && (state.muted === true || state.muted === "true");
+      if (muted || (Number.isFinite(volume) && volume < 0.95)) reapply();
+    });
+  } catch(e) {}
 }
 
 function startBlock(i){
@@ -1188,7 +1214,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=11', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=12', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

@@ -175,7 +175,10 @@
   .ad-video-layout{display:flex;width:100%;height:100%;min-height:0}
   .ad-video-visual{position:relative;flex:0 0 36%;width:36%;height:100%;overflow:hidden;
     background:#080512;border-right:5px solid #ffd43b;box-shadow:12px 0 32px rgba(0,0,0,.26);z-index:2}
-  #adCatsVideo{display:block;width:100%;height:100%;object-fit:cover;object-position:center;background:#080512}
+  #adCatsSprite{display:block;width:100%;height:100%;background:#080512 url("") no-repeat center top;background-size:auto 600%}
+  #adCatsSprite.play{animation:catsStopMotion 5.2s steps(5,end) forwards}
+  @keyframes catsStopMotion{from{background-position:center top}to{background-position:center bottom}}
+  #adCatsAudio{display:none}
   .ad-video-stamp{position:absolute;left:4%;bottom:3.5%;padding:8px 11px;border:1px solid rgba(255,220,90,.8);
     border-radius:999px;background:rgba(28,8,66,.78);color:#ffe27a;font:900 clamp(9px,1vw,13px)/1 system-ui,sans-serif;
     letter-spacing:.15em;text-transform:uppercase;box-shadow:0 3px 12px rgba(0,0,0,.4)}
@@ -232,7 +235,10 @@
   @media(max-aspect-ratio:4/5){
     .ad-video-layout{flex-direction:column}
     .ad-video-visual{flex:0 0 36%;width:100%;height:36%;border-right:0;border-bottom:5px solid #ffd43b}
-    #adCatsVideo{object-fit:contain}
+    #adCatsSprite{display:block;width:100%;height:100%;background:#080512 url("") no-repeat center top;background-size:auto 600%}
+  #adCatsSprite.play{animation:catsStopMotion 5.2s steps(5,end) forwards}
+  @keyframes catsStopMotion{from{background-position:center top}to{background-position:center bottom}}
+  #adCatsAudio{display:none}
     .ad-video-info{width:100%;padding:2vh 5vw}
     .ad-video-brand{margin-bottom:1.3vh}
     .ad-video-heading{font-size:clamp(19px,5.5vw,34px);margin-bottom:1.6vh}
@@ -398,7 +404,7 @@
 <div id="adVideoBreak" aria-hidden="true">
   <div class="ad-video-layout">
     <div class="ad-video-visual">
-      <video id="adCatsVideo" playsinline preload="auto"></video>
+      <div id="adCatsSprite" aria-label="Стоп-моушен с двумя котиками"></div><audio id="adCatsAudio" preload="auto"></audio>
       <div class="ad-video-stamp">★ CAT CAM ★</div>
     </div>
     <div class="ad-video-info">
@@ -1184,72 +1190,68 @@ function playAd(){
   else showAdVideo(() => playAdNow());
 }
 
-const CAT_VIDEO_PARTS = [
-  "./media/cats-ad-01a.b64",
-  "./media/cats-ad-01b.b64",
-  "./media/cats-ad-02a.b64",
-  "./media/cats-ad-02b.b64",
-  "./media/cats-ad-03.b64",
-  "./media/cats-ad-04.b64",
-  "./media/cats-ad-05.b64",
-  "./media/cats-ad-06a.b64",
-  "./media/cats-ad-06b-00.b64",
-  "./media/cats-ad-06b-01.b64",
-  "./media/cats-ad-06b-02.b64",
-  "./media/cats-ad-07.b64",
-  "./media/cats-ad-08.b64"
+const CAT_SPRITE_PARTS = [
+  "./media/cats-stopmotion-sprite-01.b64",
+  "./media/cats-stopmotion-sprite-02.b64",
+  "./media/cats-stopmotion-sprite-03.b64",
+  "./media/cats-stopmotion-sprite-04.b64"
 ];
-let catVideoPromise = null;
+const CAT_AUDIO_PARTS = [
+  "./media/cats-stopmotion-audio-01.b64",
+  "./media/cats-stopmotion-audio-02.b64",
+  "./media/cats-stopmotion-audio-03.b64",
+  "./media/cats-stopmotion-audio-04.b64",
+  "./media/cats-stopmotion-audio-05.b64"
+];
+let catMediaPromise = null;
 
-function prepareCatsVideo(){
-  const video = $("adCatsVideo");
-  if (!video) return Promise.reject(new Error("Cats video element is missing."));
-  if (video.dataset.ready === "1") return Promise.resolve(video);
+function assembleCatsAsset(paths, mimeType){
+  return Promise.all(paths.map(path =>
+    fetch(path, { cache: "force-cache" }).then(response => {
+      if (!response.ok) throw new Error("Failed to load " + path + ": " + response.status);
+      return response.text();
+    })
+  )).then(parts => {
+    const encoded = parts.join("").replace(/\s/g, "");
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+  });
+}
 
-  if (!catVideoPromise){
-    catVideoPromise = Promise.all(CAT_VIDEO_PARTS.map(path =>
-      fetch(path, { cache: "force-cache" }).then(response => {
-        if (!response.ok) throw new Error("Failed to load " + path + ": " + response.status);
-        return response.text();
-      })
-    )).then(parts => {
-      const encoded = parts.join("").replace(/\\s/g, "");
-      const binary = atob(encoded);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
-      video.src = objectUrl;
-      video.dataset.ready = "1";
-      video.load();
-
-      return new Promise((resolve, reject) => {
-        if (video.readyState >= 2) return resolve(video);
-        const cleanup = () => {
-          video.removeEventListener("canplay", onReady);
-          video.removeEventListener("error", onError);
-        };
-        const onReady = () => { cleanup(); resolve(video); };
-        const onError = () => { cleanup(); reject(new Error("The assembled cats video could not be decoded.")); };
-        video.addEventListener("canplay", onReady, { once: true });
-        video.addEventListener("error", onError, { once: true });
-      });
+function prepareCatsMedia(){
+  const sprite = $("adCatsSprite");
+  const audio = $("adCatsAudio");
+  if (!sprite || !audio) return Promise.reject(new Error("Cats bumper elements are missing."));
+  if (!catMediaPromise){
+    catMediaPromise = Promise.all([
+      assembleCatsAsset(CAT_SPRITE_PARTS, "image/webp"),
+      assembleCatsAsset(CAT_AUDIO_PARTS, "audio/mpeg")
+    ]).then(([spriteUrl, audioUrl]) => {
+      sprite.style.backgroundImage = 'url("' + spriteUrl + '")';
+      audio.src = audioUrl;
+      audio.load();
+      sprite.dataset.ready = "1";
+      audio.dataset.ready = "1";
+      return { sprite, audio };
     }).catch(error => {
-      catVideoPromise = null;
+      catMediaPromise = null;
       throw error;
     });
   }
-  return catVideoPromise;
+  return catMediaPromise;
 }
 
-// Start assembling the short local bumper while the channel is on air.
-prepareCatsVideo().catch(error => console.warn("Cats bumper preload failed:", error));
+prepareCatsMedia().catch(error => console.warn("Cats stop-motion preload failed:", error));
 
 function showAdVideo(done){
   clearTimeout(adVideoTimer);
   const panel = $("adVideoBreak");
-  const video = $("adCatsVideo");
+  const sprite = $("adCatsSprite");
+  const audio = $("adCatsAudio");
   const list = $("adVideoPrograms");
-  if (!panel || !video || !list){ done(); return; }
+  if (!panel || !sprite || !audio || !list){ done(); return; }
 
   list.textContent = "";
   const upcoming = [];
@@ -1276,33 +1278,39 @@ function showAdVideo(done){
   panel.classList.remove("on");
   void panel.offsetWidth;
   panel.classList.add("on");
-  try {
-    video.pause();
-    video.muted = false;
-    video.volume = 0.85;
-  } catch(e) {}
-  prepareCatsVideo().then(() => {
+
+  prepareCatsMedia().then(({ sprite, audio }) => {
+    sprite.classList.remove("play");
+    void sprite.offsetWidth;
+    sprite.classList.add("play");
+
     try {
-      video.currentTime = 0;
-      video.muted = false;
-      video.volume = 0.85;
-      const started = video.play();
+      audio.pause();
+      audio.currentTime = 0;
+      audio.muted = false;
+      audio.volume = 0.85;
+      const started = audio.play();
       if (started && typeof started.catch === "function") {
         started.catch(error => console.warn("Cats bumper audio playback blocked:", error));
       }
-    } catch(e) { console.warn("Cats bumper playback failed:", e); }
-  }).catch(error => console.warn("Cats bumper could not be prepared:", error));
+    } catch(e) { console.warn("Cats bumper audio start failed:", e); }
 
-  adVideoTimer = setTimeout(() => {
+    adVideoTimer = setTimeout(() => {
+      panel.classList.remove("on");
+      document.body.classList.remove("video-break");
+      sprite.classList.remove("play");
+      audio.pause();
+      try { audio.currentTime = 0; } catch(e) {}
+      adVideoTimer = null;
+      done();
+    }, 5200);
+  }).catch(error => {
+    console.warn("Cats stop-motion bumper could not be prepared:", error);
     panel.classList.remove("on");
     document.body.classList.remove("video-break");
-    video.pause();
-    try { video.currentTime = 0; } catch(e) {}
-    adVideoTimer = null;
     done();
-  }, 5200);
+  });
 }
-
 function showAdSlate(done){
   clearTimeout(adSlateTimer);
   const panel = $("adSlate");
@@ -1368,17 +1376,18 @@ function hideAdIntros(){
   const chat = $("adChat");
   const slate = $("adSlate");
   const videoPanel = $("adVideoBreak");
-  const video = $("adCatsVideo");
+  const sprite = $("adCatsSprite");
+  const audio = $("adCatsAudio");
   if (chat) chat.classList.remove("on");
   if (slate) slate.classList.remove("on");
   if (videoPanel) videoPanel.classList.remove("on");
-  if (video){
-    video.pause();
-    try { video.currentTime = 0; } catch(e) {}
+  if (sprite) sprite.classList.remove("play");
+  if (audio){
+    audio.pause();
+    try { audio.currentTime = 0; } catch(e) {}
   }
   document.body.classList.remove("chat-break", "slate-break", "video-break");
 }
-
 function playAdNow(){
   clearTimeout(errTimer);
   document.body.classList.add("ad");
@@ -1721,7 +1730,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=17', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=18', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

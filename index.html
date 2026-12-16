@@ -168,6 +168,85 @@
     #adSlate.on .ad-slate-item{animation:none;opacity:1;transform:none}
   }
 
+  /* ---------- видеоперебивка с котиками и программой передач ---------- */
+  #adVideoBreak{position:fixed;inset:0;z-index:43;display:flex;opacity:0;visibility:hidden;pointer-events:none;
+    overflow:hidden;background:#160832;transition:opacity .28s,visibility 0s .28s}
+  #adVideoBreak.on{opacity:1;visibility:visible;transition:opacity .28s}
+  .ad-video-layout{display:flex;width:100%;height:100%;min-height:0}
+  .ad-video-visual{position:relative;flex:0 0 36%;width:36%;height:100%;overflow:hidden;
+    background:#080512;border-right:5px solid #ffd43b;box-shadow:12px 0 32px rgba(0,0,0,.26);z-index:2}
+  #adCatsVideo{display:block;width:100%;height:100%;object-fit:cover;object-position:center;background:#080512}
+  .ad-video-stamp{position:absolute;left:4%;bottom:3.5%;padding:8px 11px;border:1px solid rgba(255,220,90,.8);
+    border-radius:999px;background:rgba(28,8,66,.78);color:#ffe27a;font:900 clamp(9px,1vw,13px)/1 system-ui,sans-serif;
+    letter-spacing:.15em;text-transform:uppercase;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+  .ad-video-info{position:relative;isolation:isolate;display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center;
+    padding:5vh clamp(22px,4vw,70px);overflow:hidden;
+    background:radial-gradient(ellipse at 75% 15%,#702bbd 0%,#45157f 46%,#17082f 100%)}
+  .ad-video-info::before{content:"";position:absolute;z-index:-1;inset:-60%;opacity:.25;
+    background:repeating-conic-gradient(from 6deg at 50% 50%,rgba(255,209,46,.24) 0deg 7deg,transparent 7deg 14deg);
+    animation:adVideoRays 40s linear infinite}
+  .ad-video-info::after{content:"";position:absolute;z-index:-1;inset:0;opacity:.17;
+    background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.35) 3px 4px)}
+  @keyframes adVideoRays{to{transform:rotate(360deg)}}
+  .ad-video-brand{display:flex;align-items:center;gap:12px;margin-bottom:clamp(22px,4vh,48px);
+    color:#ffe16a;font:950 clamp(11px,1.35vw,17px)/1 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+  .ad-video-brand-mark{display:grid;place-items:center;width:clamp(38px,4.3vw,58px);height:clamp(38px,4.3vw,58px);
+    border:2px solid #ffd633;border-radius:14px;background:#32106f;color:#ffd633;
+    font:1000 clamp(19px,2.1vw,28px)/1 Impact,sans-serif;transform:rotate(-7deg);box-shadow:0 5px 0 rgba(0,0,0,.25)}
+  .ad-video-kicker{margin-bottom:10px;color:#ffd43b;font:900 clamp(11px,1.3vw,16px)/1 system-ui,sans-serif;
+    letter-spacing:.28em;text-transform:uppercase}
+  .ad-video-heading{margin:0 0 clamp(18px,3vh,32px);color:#fff3bf;
+    font:1000 clamp(26px,4.4vw,65px)/.98 "Arial Black",Impact,sans-serif;letter-spacing:-.035em;text-transform:uppercase;
+    text-shadow:0 4px 0 #7b2ac2,0 8px 0 rgba(0,0,0,.22)}
+  #adVideoPrograms{display:flex;flex-direction:column;gap:clamp(8px,1.35vh,16px);width:100%;max-width:900px}
+  .ad-video-program{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:clamp(12px,2vw,28px);
+    padding:clamp(11px,1.8vh,19px) clamp(12px,1.65vw,24px);border:1px solid rgba(255,216,83,.32);
+    border-radius:10px;background:linear-gradient(100deg,rgba(255,206,43,.16),rgba(255,255,255,.055));
+    box-shadow:0 5px 16px rgba(0,0,0,.16);opacity:0;transform:translateX(20px)}
+  #adVideoBreak.on .ad-video-program{animation:adVideoRow .42s cubic-bezier(.2,.8,.2,1) forwards}
+  #adVideoBreak.on .ad-video-program:nth-child(1){animation-delay:.35s}
+  #adVideoBreak.on .ad-video-program:nth-child(2){animation-delay:.55s}
+  #adVideoBreak.on .ad-video-program:nth-child(3){animation-delay:.75s}
+  #adVideoBreak.on .ad-video-program:nth-child(4){animation-delay:.95s}
+  @keyframes adVideoRow{to{opacity:1;transform:translateX(0)}}
+  .ad-video-time{color:#ffd43b;font:1000 clamp(14px,1.9vw,25px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .ad-video-show{min-width:0;color:#fff;font:850 clamp(13px,1.9vw,25px)/1.12 system-ui,sans-serif;
+    overflow-wrap:anywhere;text-shadow:0 2px 3px rgba(0,0,0,.28)}
+  .ad-video-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:clamp(22px,4vh,46px);
+    color:#cbb6e8;font:800 clamp(9px,1.05vw,13px)/1.3 system-ui,sans-serif;letter-spacing:.17em;text-transform:uppercase}
+  .ad-video-footer strong{color:#ffd43b}
+  @media(max-width:620px){
+    .ad-video-visual{flex-basis:36%;width:36%}
+    .ad-video-info{padding:3vh 3.4vw}
+    .ad-video-brand{gap:7px;margin-bottom:3vh;font-size:9px;letter-spacing:.12em}
+    .ad-video-brand-mark{width:31px;height:31px;border-radius:9px;font-size:17px}
+    .ad-video-kicker{font-size:9px;letter-spacing:.18em}
+    .ad-video-heading{font-size:clamp(19px,5vw,30px);margin-bottom:2vh}
+    #adVideoPrograms{gap:1vh}
+    .ad-video-program{grid-template-columns:1fr;gap:5px;padding:1.2vh 2.2vw;border-radius:7px}
+    .ad-video-time{font-size:clamp(11px,2.8vw,15px)}
+    .ad-video-show{font-size:clamp(10px,2.8vw,15px);line-height:1.12}
+    .ad-video-footer{margin-top:2.5vh;font-size:8px;letter-spacing:.08em}
+    .ad-video-stamp{font-size:8px;padding:6px 7px;letter-spacing:.08em}
+  }
+  @media(max-aspect-ratio:4/5){
+    .ad-video-layout{flex-direction:column}
+    .ad-video-visual{flex:0 0 36%;width:100%;height:36%;border-right:0;border-bottom:5px solid #ffd43b}
+    #adCatsVideo{object-fit:contain}
+    .ad-video-info{width:100%;padding:2vh 5vw}
+    .ad-video-brand{margin-bottom:1.3vh}
+    .ad-video-heading{font-size:clamp(19px,5.5vw,34px);margin-bottom:1.6vh}
+    #adVideoPrograms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .ad-video-program{grid-template-columns:1fr;gap:4px;padding:9px 10px}
+    .ad-video-time{font-size:clamp(11px,2.8vw,15px)}
+    .ad-video-show{font-size:clamp(11px,2.8vw,15px)}
+    .ad-video-footer{margin-top:1.5vh}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #adVideoBreak .ad-video-info::before{animation:none}
+    #adVideoBreak.on .ad-video-program{animation:none;opacity:1;transform:none}
+  }
+
   #guide{position:fixed;top:0;right:0;bottom:0;width:min(380px,90vw);z-index:25;background:rgba(10,10,18,.94);padding:22px;overflow:auto;
          transform:translateX(100%);transition:transform .3s}
   #guide.show{transform:none}
@@ -313,6 +392,22 @@
   <div class="ad-slate-program">
     <div class="ad-slate-program-title">Далее в эфире · ближайшие передачи</div>
     <div id="adSlatePrograms"></div>
+  </div>
+</div>
+
+<div id="adVideoBreak" aria-hidden="true">
+  <div class="ad-video-layout">
+    <div class="ad-video-visual">
+      <video id="adCatsVideo" src="./media/cats-ad.mp4" muted playsinline loop preload="auto"></video>
+      <div class="ad-video-stamp">★ CAT CAM ★</div>
+    </div>
+    <div class="ad-video-info">
+      <div class="ad-video-brand"><span class="ad-video-brand-mark">J!</span><span>Julechkin-TV</span></div>
+      <div class="ad-video-kicker">Не переключайтесь</div>
+      <h2 class="ad-video-heading">Скоро в эфире</h2>
+      <div id="adVideoPrograms"></div>
+      <div class="ad-video-footer"><span>★ JULECHKIN-TV ★</span><span>Возвращаемся после рекламы <strong>→</strong></span></div>
+    </div>
   </div>
 </div>
 
@@ -1082,9 +1177,60 @@ function onEpisodeEnded(){
 }
 
 function playAd(){
-  // Случайно выбираем одну из двух фирменных перебивок.
-  if (Math.random() < 0.5) showAdChat(() => playAdNow());
-  else showAdSlate(() => playAdNow());
+  // Три типа фирменной перебивки: чат, классическая заставка или видео с котиками.
+  const choice = Math.random();
+  if (choice < 1 / 3) showAdChat(() => playAdNow());
+  else if (choice < 2 / 3) showAdSlate(() => playAdNow());
+  else showAdVideo(() => playAdNow());
+}
+
+function showAdVideo(done){
+  clearTimeout(adVideoTimer);
+  const panel = $("adVideoBreak");
+  const video = $("adCatsVideo");
+  const list = $("adVideoPrograms");
+  if (!panel || !video || !list){ done(); return; }
+
+  list.textContent = "";
+  const upcoming = [];
+  if (movieDue()) upcoming.push({ time: MOVIES.time, title: "Кино дня" });
+  for (let k = 1; k <= GRID.length && upcoming.length < 4; k++){
+    const block = GRID[(blockIdx + k) % GRID.length];
+    if (hasEpisodes(block)) upcoming.push({ time: block.time, title: block.show });
+  }
+
+  upcoming.slice(0,4).forEach(item => {
+    const row = document.createElement("div");
+    row.className = "ad-video-program";
+    const time = document.createElement("span");
+    time.className = "ad-video-time";
+    time.textContent = item.time;
+    const title = document.createElement("span");
+    title.className = "ad-video-show";
+    title.textContent = item.title;
+    row.append(time,title);
+    list.appendChild(row);
+  });
+
+  document.body.classList.add("ad", "video-break");
+  panel.classList.remove("on");
+  void panel.offsetWidth;
+  panel.classList.add("on");
+  try {
+    video.pause();
+    video.currentTime = 0;
+    video.muted = true;
+    const started = video.play();
+    if (started && typeof started.catch === "function") started.catch(() => {});
+  } catch(e) {}
+  adVideoTimer = setTimeout(() => {
+    panel.classList.remove("on");
+    document.body.classList.remove("video-break");
+    video.pause();
+    try { video.currentTime = 0; } catch(e) {}
+    adVideoTimer = null;
+    done();
+  }, 6600);
 }
 
 function showAdSlate(done){
@@ -1145,13 +1291,22 @@ function showAdChat(done){
 function hideAdIntros(){
   clearTimeout(adChatTimer);
   clearTimeout(adSlateTimer);
+  clearTimeout(adVideoTimer);
   adChatTimer = null;
   adSlateTimer = null;
+  adVideoTimer = null;
   const chat = $("adChat");
   const slate = $("adSlate");
+  const videoPanel = $("adVideoBreak");
+  const video = $("adCatsVideo");
   if (chat) chat.classList.remove("on");
   if (slate) slate.classList.remove("on");
-  document.body.classList.remove("chat-break", "slate-break");
+  if (videoPanel) videoPanel.classList.remove("on");
+  if (video){
+    video.pause();
+    try { video.currentTime = 0; } catch(e) {}
+  }
+  document.body.classList.remove("chat-break", "slate-break", "video-break");
 }
 
 function playAdNow(){
@@ -1329,6 +1484,7 @@ function playMovie(){
 let bumperTimer = null, bumperDone = null;
 let adChatTimer = null;
 let adSlateTimer = null;
+let adVideoTimer = null;
 
 function peekNext(){
   if (movieDue()) return { title: "Вечерний фильм", sub: `${MOVIES.time} · кино дня` };
@@ -1495,7 +1651,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=15', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=16', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

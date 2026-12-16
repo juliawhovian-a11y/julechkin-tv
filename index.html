@@ -234,25 +234,137 @@ SHOWS["Робоцып"] = ROBO_CHAPTERS;
 // 2) СЕТКА ВЕЩАНИЯ. time — когда блок должен начинаться (ориентир при запуске),
 //    show — название сериала из списка выше, count — сколько серий подряд.
 //    Дальше блоки идут по кругу, друг за другом, без пауз.
-const GRID = [
-  { time: "10:30", show: "Царь горы", count: 2 },
-  { time: "11:15", show: "Клиника", count: 2 },
-  { time: "12:00", show: "Барашек Шон", count: 2 },
-  { time: "12:45", show: "Что с Энди", count: 2 },
-  { time: "13:30", show: "Котопес", count: 2 },
-  { time: "14:15", show: "Робоцып", count: 2 },
-  { time: "15:00", show: "Книжный магазин Блэка", count: 2 },
-  { time: "15:45", show: "Время приключений", count: 2 },
-  { time: "16:30", show: "Детки из класса 402", count: 2 },
-  { time: "17:15", show: "Клиника", count: 2 },
-  { time: "18:00", show: "Конь БоДжек", count: 2 },
-  { time: "18:45", show: "Дарья", count: 2 },
-  { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
-  { time: "20:15", show: "Футурама", count: 2 },
-  { time: "21:00", show: "Южный парк", count: 2 },
-  { time: "21:45", show: "Доктор Кац", count: 2 },
-  { time: "22:30", show: "Робоцып", count: 2 }
-];
+// Недельная сетка вещания. Время указано по Минску (Europe/Minsk).
+// Понедельник/четверг, вторник/пятница, среда/суббота и отдельное воскресенье.
+const WEEKLY_GRIDS = {
+  monThu: [
+    { time: "10:30", show: "Царь горы", count: 2 },
+    { time: "11:15", show: "Клиника", count: 2 },
+    { time: "12:00", show: "Барашек Шон", count: 2 },
+    { time: "12:45", show: "Что с Энди", count: 2 },
+    { time: "13:30", show: "Котопес", count: 2 },
+    { time: "14:15", show: "Робоцып", count: 2 },
+    { time: "15:00", show: "Книжный магазин Блэка", count: 2 },
+    { time: "15:45", show: "Время приключений", count: 2 },
+    { time: "16:30", show: "Детки из класса 402", count: 2 },
+    { time: "17:15", show: "Клиника", count: 2 },
+    { time: "18:00", show: "Конь БоДжек", count: 2 },
+    { time: "18:45", show: "Дарья", count: 2 },
+    { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
+    { time: "20:15", show: "Футурама", count: 2 },
+    { time: "21:00", show: "Южный парк", count: 2 },
+    { time: "21:45", show: "Доктор Кац", count: 2 },
+    { time: "22:30", show: "Робоцып", count: 2 }
+  ],
+  tueFri: [
+    { time: "10:30", show: "Барашек Шон", count: 2 },
+    { time: "11:15", show: "Что с Энди", count: 2 },
+    { time: "12:00", show: "Царь горы", count: 2 },
+    { time: "12:45", show: "Клиника", count: 2 },
+    { time: "13:30", show: "Книжный магазин Блэка", count: 2 },
+    { time: "14:15", show: "Дарья", count: 2 },
+    { time: "15:00", show: "Нейтан спешит на выручку", count: 2 },
+    { time: "15:45", show: "Футурама", count: 2 },
+    { time: "16:30", show: "Время приключений", count: 2 },
+    { time: "17:15", show: "Котопес", count: 2 },
+    { time: "18:00", show: "Конь БоДжек", count: 2 },
+    { time: "18:45", show: "Доктор Кац", count: 2 },
+    { time: "19:30", show: "Южный парк", count: 2 },
+    { time: "20:15", show: "Робоцып", count: 2 },
+    { time: "21:00", show: "Клиника", count: 2 },
+    { time: "21:45", show: "Дарья", count: 2 },
+    { time: "22:30", show: "Барашек Шон", count: 2 }
+  ],
+  wedSat: [
+    { time: "10:30", show: "Детки из класса 402", count: 2 },
+    { time: "11:15", show: "Барашек Шон", count: 2 },
+    { time: "12:00", show: "Время приключений", count: 2 },
+    { time: "12:45", show: "Котопес", count: 2 },
+    { time: "13:30", show: "Что с Энди", count: 2 },
+    { time: "14:15", show: "Царь горы", count: 2 },
+    { time: "15:00", show: "Доктор Кац", count: 2 },
+    { time: "15:45", show: "Книжный магазин Блэка", count: 2 },
+    { time: "16:30", show: "Клиника", count: 2 },
+    { time: "17:15", show: "Футурама", count: 2 },
+    { time: "18:00", show: "Конь БоДжек", count: 2 },
+    { time: "18:45", show: "Дарья", count: 2 },
+    { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
+    { time: "20:15", show: "Южный парк", count: 2 },
+    { time: "21:00", show: "Робоцып", count: 2 },
+    { time: "21:45", show: "Время приключений", count: 2 },
+    { time: "22:30", show: "Детки из класса 402", count: 2 }
+  ],
+  sunday: [
+    { time: "10:30", show: "Барашек Шон", count: 2 },
+    { time: "11:15", show: "Детки из класса 402", count: 2 },
+    { time: "12:00", show: "Котопес", count: 2 },
+    { time: "12:45", show: "Что с Энди", count: 2 },
+    { time: "13:30", show: "Время приключений", count: 2 },
+    { time: "14:15", show: "Книжный магазин Блэка", count: 2 },
+    { time: "15:00", show: "Футурама", count: 2 },
+    { time: "15:45", show: "Царь горы", count: 2 },
+    { time: "16:30", show: "Клиника", count: 2 },
+    { time: "17:15", show: "Доктор Кац", count: 2 },
+    { time: "18:00", show: "Конь БоДжек", count: 2 },
+    { time: "18:45", show: "Дарья", count: 2 },
+    { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
+    { time: "20:15", show: "Южный парк", count: 2 },
+    { time: "21:00", show: "Робоцып", count: 2 },
+    { time: "21:45", show: "Барашек Шон", count: 2 },
+    { time: "22:30", show: "Футурама", count: 2 }
+  ]
+};
+
+function minskDateKey(){
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Minsk", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const get = type => parts.find(part => part.type === type).value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+function minskWeekday(){
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Minsk", weekday: "long"
+  }).format(new Date()).toLowerCase();
+}
+
+function minskWeekdayLabel(){
+  const value = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Minsk", weekday: "long"
+  }).format(new Date());
+  return value.charAt(0).toLocaleUpperCase("ru-RU") + value.slice(1);
+}
+
+function weeklyGridKey(){
+  const day = minskWeekday();
+  if (day === "monday" || day === "thursday") return "monThu";
+  if (day === "tuesday" || day === "friday") return "tueFri";
+  if (day === "wednesday" || day === "saturday") return "wedSat";
+  return "sunday";
+}
+
+function makeTodayGrid(){
+  return WEEKLY_GRIDS[weeklyGridKey()].map(item => ({ ...item }))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
+
+let GRID = makeTodayGrid();
+let scheduleDateKey = minskDateKey();
+
+function syncScheduleDay(){
+  const dateKey = minskDateKey();
+  if (dateKey === scheduleDateKey) return false;
+  scheduleDateKey = dateKey;
+  GRID = makeTodayGrid();
+  blockIdx = -1;
+  queue = [];
+  currentBlockDone = 0;
+  updateGuide();
+  return true;
+}
+
+
 
 // 2б) РЕКЛАМНЫЕ ПАУЗЫ между сериями.
 //    Ролик с рекламой в ВК длинный (30–40 минут), поэтому страница берёт из него короткие куски
@@ -319,7 +431,7 @@ const ADS = {
 //    Фильмы идут по кругу, по одному в день, в том порядке, в каком записаны.
 const MOVIES = {
   time: "21:00",
-  timezone: "Europe/Moscow",
+  timezone: "Europe/Minsk",
   lateMinutes: 120,
   list: [
     "video-219595980_456239183",
@@ -414,7 +526,7 @@ let currentItem = null, currentBlockDone = 0;
 
 function renderStartInfo(){
   const total = Object.values(eps).reduce((a, x) => a + x.length, 0);
-  let html = `Серий в базе: ${total}. Блоков в сетке: ${GRID.length}.`;
+  let html = `Серий в базе: ${total}. Недельных сеток: 4. Сегодня: ${minskWeekdayLabel()}. Блоков в сетке: ${GRID.length}.`;
   if (problems.length) html += `\n<span class="warn">${problems.map(p => "• " + p).join("\n")}</span>`;
   $("startinfo").innerHTML = html;
 }
@@ -422,9 +534,8 @@ function renderStartInfo(){
 function hasEpisodes(b){ return b.show in eps && eps[b.show].length > 0; }
 
 function pickBlockByClock(){
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  let idx = GRID.length - 1;               // до первого слота — продолжаем вчерашний последний
+  const mins = nowIn("Europe/Minsk").mins;
+  let idx = GRID.length - 1; // до первого слота — продолжаем последнюю передачу вчерашнего эфира
   GRID.forEach((b, i) => { if (toMin(b.time) <= mins) idx = i; });
   return idx;
 }
@@ -460,10 +571,13 @@ function startBlock(i){
 
 function playNext(){
   clearTimeout(errTimer);
-  // Проверяем расписание при каждом переходе. Текущую серию всегда досматриваем,
-  // но если слот уже сменился — следующей будет передача по актуальному времени.
+  const dayChanged = syncScheduleDay();
+  // Проверяем сетку по Минску при каждом переходе между видео.
   const clockBlock = pickBlockByClock();
-  if (clockBlock !== blockIdx){ clearTimeout(scheduleTimer); startBlock(clockBlock); }
+  if (dayChanged || clockBlock !== blockIdx){
+    clearTimeout(scheduleTimer);
+    startBlock(clockBlock);
+  }
   ++playToken;
   $("stage").innerHTML = "";
   showBumper(peekNext(), startNext);
@@ -471,6 +585,7 @@ function playNext(){
 
 function startNext(){
   clearTimeout(errTimer);
+  if (syncScheduleDay()) startBlock(pickBlockByClock());
   document.body.classList.remove("ad");
   if (movieDue() && playMovie()) return;
   if (queue.length === 0){
@@ -910,6 +1025,8 @@ function updateOverlay(){
 }
 
 function updateGuide(){
+  const heading = $("guide").querySelector("h2");
+  if (heading) heading.textContent = `Программа передач · ${minskWeekdayLabel()}`;
   $("rows").innerHTML = GRID.map((b, i) =>
     `<div class="row ${i === blockIdx ? "cur" : ""}"><span class="t">${b.time}</span><span>${b.show}</span><span class="c">${b.count} ${plural(b.count)}</span></div>`
   ).join("") + (MOVIES.list.length ? `<div class="row"><span class="t">${MOVIES.time}</span><span>Фильм</span><span class="c">раз в день</span></div>` : "");

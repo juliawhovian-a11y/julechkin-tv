@@ -986,6 +986,9 @@ function prepareFirstPlayer(){
   frame.allowFullscreen = true;
   frame.src = videoEmbedUrl(item, false);
   frame.addEventListener("load", () => {
+    // The start screen may have been dismissed and this iframe replaced
+    // by the direct-play fallback before its load event arrives.
+    if (!frame.isConnected) return;
     try {
       const player = VK.VideoPlayer(frame);
       preparedFirstPlayer = { item, frame, player, blockIdx };
@@ -1706,25 +1709,23 @@ async function keepAwake(){
 }
 
 $("go").addEventListener("click", () => {
-  if (!preparedFirstPlayer && !movieDue()){
-    $("startinfo").textContent = "Плеер ещё загружается. Подожди немного и нажми снова.";
-    return;
-  }
   $("start").style.display = "none";
   document.body.classList.add("live");
   keepAwake();
   wake();
-  if (preparedFirstPlayer){
-    startNext(true);
-  } else {
+
+  // If the hidden preloaded VK player is ready, start it. Otherwise,
+  // startNext creates a fresh iframe with autoplay=1 directly on this click.
+  // Never leave the user stuck just because VK's preload did not initialise.
+  if (!movieDue() && queue.length === 0){
     blockIdx = pickBlockByClock();
     if (!startBlock(blockIdx)){
       $("start").style.display = "flex";
-      $("startinfo").innerHTML = `<span class="warn">Ни в одном блоке сетки нет рабочих ссылок. Замените заглушки в блоке SHOWS.</span>`;
+      $("startinfo").innerHTML = `<span class="warn">Не нашла рабочие ссылки для текущей передачи. Проверьте раздел SHOWS.</span>`;
       return;
     }
-    startNext(true);
   }
+  startNext(true);
 });
 
 initBrand();
@@ -1737,7 +1738,7 @@ prepareFirstPlayer();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=23', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=24', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

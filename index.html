@@ -474,30 +474,17 @@ function startNext(){
   document.body.classList.remove("ad");
   if (movieDue() && playMovie()) return;
   if (queue.length === 0){
+    // Никакой эфирной паузы: после последней серии блока и рекламы
+    // сразу запускаем следующую передачу. Если за это время уже наступил
+    // более поздний слот расписания — начинаем именно его.
     const clockBlock = pickBlockByClock();
-    if (clockBlock !== blockIdx){
-      if (!startBlock(clockBlock)) return;
-    } else {
-      // Если отведённые серии закончились раньше следующего времени в сетке,
-      // ждём слот, а не запускаем следующий сериал досрочно.
-      const nextIdx = (blockIdx + 1) % GRID.length;
-      const nextTime = toMin(GRID[nextIdx].time);
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-      let waitMin = (nextTime - nowMin + 1440) % 1440;
-      if (waitMin === 0) waitMin = 1;
-      const waitMs = Math.max(1000, waitMin * 60000 - now.getSeconds() * 1000);
-      clearTimeout(scheduleTimer);
-      scheduleTimer = setTimeout(() => {
-        startBlock(nextIdx);
-        playNext();
-      }, waitMs);
-      $("nowTitle").textContent = "Эфирная пауза";
-      $("nowSub").textContent = `Следующая передача — ${GRID[nextIdx].time}`;
-      $("nextInfo").textContent = GRID[nextIdx].show;
-      flashOverlay();
-      return;
+    let targetIdx = clockBlock;
+    if (clockBlock === blockIdx){
+      const next = nextBlockInfo();
+      targetIdx = next ? GRID.indexOf(next) : (blockIdx + 1) % GRID.length;
     }
+    clearTimeout(scheduleTimer);
+    if (!startBlock(targetIdx)) return;
   }
   const item = queue.shift();
   currentItem = item;
@@ -530,43 +517,44 @@ function startNext(){
         endPoll = null;
       };
 
-      // Завершаем серию только один раз. Это важно, если VK одновременно
-      // присылает ended и успевает автоматически включить следующий ролик плейлиста.
       const finishEpisode = () => {
         if (finishHandled || token !== playToken) return;
         finishHandled = true;
         clearEndMonitor();
+        try { p.pause(); } catch(e) {}
         onEpisodeEnded();
       };
 
-      // VK иногда продолжает следующий ролик внутри iframe и не передаёт ended.
-      // Поэтому контролируем текущую позицию и длительность через JS API.
-      const checkPlaybackEnd = () => {
+      const checkPlaybackEnd = (state) => {
         if (token !== playToken || finishHandled) {
           clearEndMonitor();
           return;
         }
         try {
-          const current = p.getCurrentTime();
-          const duration = p.getDuration();
+          const stateTime = state && Number(state.time);
+          const stateDuration = state && Number(state.duration);
+          const current = Number.isFinite(stateTime) ? stateTime : p.getCurrentTime();
+          const duration = Number.isFinite(stateDuration) ? stateDuration : p.getDuration();
           if (!Number.isFinite(current)) return;
 
-          // Для нарезанных глав (например, Робоцып) end — абсолютный таймкод исходника.
-          if (Number.isFinite(item.end)) {
-            if (current >= item.end - 0.65) finishEpisode();
-          } else if (Number.isFinite(duration) && duration > 2 && current >= duration - 0.65) {
+          if (Number.isFinite(item.end) && current >= item.end - 0.75) {
             finishEpisode();
-          } else if (lastTime > 10 && current < 2 && lastTime > current + 5) {
-            // Резкий сброс таймера означает, что VK переключился на следующий ролик
-            // внутри своего плейлиста. Немедленно возвращаем управление эфирной сетке.
+            return;
+          }
+          if (!Number.isFinite(item.end) && Number.isFinite(duration) && duration > 2 && current >= duration - 0.75) {
             finishEpisode();
+            return;
+          }
+          if (lastTime > 10 && current < 2 && lastTime - current > 5) {
+            finishEpisode();
+            return;
           }
           lastTime = current;
         } catch(e) {}
       };
 
       const startEndMonitor = () => {
-        if (!endPoll && token === playToken) endPoll = setInterval(checkPlaybackEnd, 250);
+        if (!endPoll && token === playToken) endPoll = setInterval(() => checkPlaybackEnd(), 250);
       };
 
       p.on("inited", startEndMonitor);
@@ -578,7 +566,7 @@ function startNext(){
           try { p.seek(item.start); } catch(e) {}
         }
       });
-      p.on("timeupdate", checkPlaybackEnd);
+      p.on("timeupdate", state => checkPlaybackEnd(state));
       p.on("ended", finishEpisode);
       p.on("error", () => {
         clearEndMonitor();
@@ -676,37 +664,87 @@ function playAd(){
   f.allowFullscreen = true;
 
   let armed = false;
-  const finish = () => { if (token === playToken) playNext(); };
-  const arm = () => {            // как только реклама пошла — отсчитываем её длину
+  let finished = false;
+  let adPoll = null;
+  let lastAdTime = 0;
+  let playerRef = null;
+
+  const clearAdMonitor = () => {
+    if (adPoll) clearInterval(adPoll);
+    adPoll = null;
+  };
+
+  const finish = () => {
+    if (finished || token !== playToken) return;
+    finished = true;
+    clearTimeout(errTimer);
+    clearAdMonitor();
+    try { if (playerRef) playerRef.pause(); } catch(e) {}
+    playNext();
+  };
+
+  const inspectAd = (state) => {
+    if (finished || token !== playToken) {
+      clearAdMonitor();
+      return;
+    }
+    try {
+      const tFromState = state && Number(state.time);
+      const dFromState = state && Number(state.duration);
+      const current = Number.isFinite(tFromState) ? tFromState : (playerRef && playerRef.getCurrentTime());
+      const duration = Number.isFinite(dFromState) ? dFromState : (playerRef && playerRef.getDuration());
+      if (!Number.isFinite(current)) return;
+
+      const target = seg.whole ? duration : seg.start + seg.dur;
+      if (Number.isFinite(target) && target > 1 && current >= target - 0.75) {
+        finish();
+        return;
+      }
+      if (lastAdTime > 10 && current < 2 && lastAdTime - current > 5) {
+        finish();
+        return;
+      }
+      lastAdTime = current;
+    } catch(e) {}
+  };
+
+  const arm = () => {
     if (armed || token !== playToken) return;
     armed = true;
     clearTimeout(errTimer);
-    errTimer = setTimeout(finish, seg.dur * 1000);
+    errTimer = setTimeout(finish, Math.max(15, seg.dur + 12) * 1000);
   };
+
   f.addEventListener("load", () => {
     if (token !== playToken) return;
     try{
       const p = VK.VideoPlayer(f);
+      playerRef = p;
       forceFullVolume(p);
-      p.on("inited", () => forceFullVolume(p));
-      p.on("started", () => forceFullVolume(p));
-      p.on("started", arm);
+      p.on("inited", () => {
+        forceFullVolume(p);
+        if (!adPoll) adPoll = setInterval(() => inspectAd(), 250);
+      });
+      p.on("started", () => {
+        forceFullVolume(p);
+        arm();
+        if (!adPoll) adPoll = setInterval(() => inspectAd(), 250);
+      });
+      p.on("timeupdate", state => inspectAd(state));
       p.on("ended", finish);
       p.on("error", finish);
     }catch(e){}
   });
   f.src = src;
   stage.appendChild(f);
-  errTimer = setTimeout(arm, 10000);   // запасной вариант, если плеер не сообщил о старте
+  errTimer = setTimeout(() => { if (!armed) finish(); }, 15000);
 
   const nxt = queue[0] ? queue[0].show : (nextBlockInfo() || {}).show;
   $("nowTitle").textContent = "Реклама";
   $("nowSub").textContent = "Сейчас продолжим";
   $("nextInfo").innerHTML = nxt ? `Далее: <b>${nxt}</b>` : "";
   flashOverlay();
-}
-
-// Текущая дата и время в нужном часовом поясе
+} и время в нужном часовом поясе
 function nowIn(tz){
   try{
     const parts = new Intl.DateTimeFormat("en-CA", {

@@ -498,6 +498,8 @@ function startNext(){
   const stage = $("stage");
   stage.innerHTML = "";
   const f = document.createElement("iframe");
+  // Mimic a local HTML file: do not send the GitHub Pages origin as the VK embed referrer.
+  f.referrerPolicy = "no-referrer";
   f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   f.allowFullscreen = true;
   f.addEventListener("load", () => {
@@ -660,6 +662,8 @@ function playAd(){
   const stage = $("stage");
   stage.innerHTML = "";
   const f = document.createElement("iframe");
+  // Mimic a local HTML file: do not send the GitHub Pages origin as the VK embed referrer.
+  f.referrerPolicy = "no-referrer";
   f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   f.allowFullscreen = true;
 
@@ -786,6 +790,8 @@ function playMovie(){
   const stage = $("stage");
   stage.innerHTML = "";
   const f = document.createElement("iframe");
+  // Mimic a local HTML file: do not send the GitHub Pages origin as the VK embed referrer.
+  f.referrerPolicy = "no-referrer";
   f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   f.allowFullscreen = true;
   f.addEventListener("load", () => {

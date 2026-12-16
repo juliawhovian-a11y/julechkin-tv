@@ -492,7 +492,7 @@ function startNext(){
   const token = ++playToken;
 
   const v = item.v;
-  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1&unmute=1`;
+  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1`;
   if (v.hash) src += `&hash=${v.hash}`;
 
   const stage = $("stage");
@@ -654,7 +654,7 @@ function playAd(){
   if (!seg){ playNext(); return; }
   const token = ++playToken;
   const v = seg.v;
-  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1&unmute=1${seg.whole ? "" : "&t=" + fmtT(seg.start)}`;
+  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1${seg.whole ? "" : "&t=" + fmtT(seg.start)}`;
   if (v.hash) src += `&hash=${v.hash}`;
 
   const stage = $("stage");
@@ -780,7 +780,7 @@ function playMovie(){
   clearTimeout(errTimer);
   const token = ++playToken;
   const v = list[i];
-  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1&unmute=1`;
+  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1`;
   if (v.hash) src += `&hash=${v.hash}`;
 
   const stage = $("stage");

@@ -942,8 +942,8 @@ function startBlock(i){
       queue.push({ show: b.show, num: (p % list.length) + 1, total: list.length, v: episode.v || episode, start: episode.start, end: episode.end, chapterTitle: episode.title });
       p++;
     }
-    ptr[b.show] = p % list.length;
-    store.set("ptr", ptr);
+    // Do not advance the saved pointer while only preparing the queue.
+    // The pointer is updated when an episode actually starts and when it ends.
     currentBlockDone = 0;
     return true;
   }
@@ -985,6 +985,18 @@ function startNext(){
   }
   const item = queue.shift();
   currentItem = item;
+
+  // Persist the episode currently being played, not the end of the prepared block.
+  ptr[item.show] = (item.num - 1) % item.total;
+  store.set("ptr", ptr);
+
+  const savedCheckpoint = store.get("playbackCheckpoint", null);
+  if (savedCheckpoint && savedCheckpoint.show === item.show &&
+      savedCheckpoint.num === item.num && Number.isFinite(savedCheckpoint.time) &&
+      savedCheckpoint.time > 2) {
+    item.resumeAt = savedCheckpoint.time;
+  }
+
   currentBlockDone++;
   const token = ++playToken;
 
@@ -1009,6 +1021,7 @@ function startNext(){
       let segmentStarted = false;
       let endPoll = null;
       let lastTime = 0;
+      let lastCheckpointTime = -1;
       let finishHandled = false;
 
       const clearEndMonitor = () => {
@@ -1036,6 +1049,16 @@ function startNext(){
           const duration = Number.isFinite(stateDuration) ? stateDuration : p.getDuration();
           if (!Number.isFinite(current)) return;
 
+          // Store the current position roughly every five seconds so a reload resumes this episode.
+          if (Math.abs(current - lastCheckpointTime) >= 5) {
+            store.set("playbackCheckpoint", {
+              show: item.show,
+              num: item.num,
+              time: current
+            });
+            lastCheckpointTime = current;
+          }
+
           if (Number.isFinite(item.end) && current >= item.end - 0.75) {
             finishEpisode();
             return;
@@ -1060,9 +1083,10 @@ function startNext(){
       p.on("started", () => {
         forceFullVolume(p);
         startEndMonitor();
-        if (Number.isFinite(item.start) && item.start > 0 && !segmentStarted) {
+        const resumePosition = Number.isFinite(item.resumeAt) ? item.resumeAt : item.start;
+        if (Number.isFinite(resumePosition) && resumePosition > 0 && !segmentStarted) {
           segmentStarted = true;
-          try { p.seek(item.start); } catch(e) {}
+          try { p.seek(resumePosition); } catch(e) {}
         }
       });
       p.on("timeupdate", state => checkPlaybackEnd(state));
@@ -1140,7 +1164,16 @@ function nextAd(){
   return adBag.pop();
 }
 
+function markCurrentEpisodeComplete(){
+  if (!currentItem) return;
+  ptr[currentItem.show] = currentItem.num % currentItem.total;
+  store.set("ptr", ptr);
+  store.set("playbackCheckpoint", null);
+  currentItem = null;
+}
+
 function onEpisodeEnded(){
+  markCurrentEpisodeComplete();
   const due = ADS.mode === "episode" || (ADS.mode === "block" && queue.length === 0);
   if (due && adSegs.length){ playAd(); return; }
   playNext();
@@ -1583,7 +1616,13 @@ function scheduleSkip(token){
   clearTimeout(errTimer);
   $("nowSub").textContent = "Серия не загрузилась, пропускаю…";
   $("bar").classList.add("show");
-  errTimer = setTimeout(() => { if (token === playToken) playNext(); }, ERROR_SKIP_SECONDS * 1000);
+  errTimer = setTimeout(() => {
+    if (token === playToken) {
+      // A failed video is intentionally skipped; persist that skip too.
+      markCurrentEpisodeComplete();
+      playNext();
+    }
+  }, ERROR_SKIP_SECONDS * 1000);
 }
 
 function nextBlockInfo(){
@@ -1684,7 +1723,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=19', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=20', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

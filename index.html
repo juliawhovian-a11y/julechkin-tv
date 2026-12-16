@@ -107,9 +107,7 @@
   .ad-video-layout{display:flex;width:100%;height:100%;min-height:0}
   .ad-video-visual{position:relative;flex:0 0 36%;width:36%;height:100%;overflow:hidden;
     background:#080512;border-right:5px solid #ffd43b;box-shadow:12px 0 32px rgba(0,0,0,.26);z-index:2}
-  #adCatsSprite{display:block;width:100%;height:100%;background:#080512 url("") no-repeat center top;background-size:auto 600%}
-  #adCatsSprite.play{animation:catsStopMotion 5.2s steps(5,end) forwards}
-  @keyframes catsStopMotion{from{background-position:center top}to{background-position:center bottom}}
+  #adCatsImage{display:block;width:100%;height:100%;object-fit:cover;object-position:center center;background:#080512}
   #adCatsAudio{display:none}
   .ad-video-stamp{position:absolute;left:4%;bottom:3.5%;padding:8px 11px;border:1px solid rgba(255,220,90,.8);
     border-radius:999px;background:rgba(28,8,66,.78);color:#ffe27a;font:900 clamp(9px,1vw,13px)/1 system-ui,sans-serif;
@@ -167,9 +165,7 @@
   @media(max-aspect-ratio:4/5){
     .ad-video-layout{flex-direction:column}
     .ad-video-visual{flex:0 0 36%;width:100%;height:36%;border-right:0;border-bottom:5px solid #ffd43b}
-    #adCatsSprite{display:block;width:100%;height:100%;background:#080512 url("") no-repeat center top;background-size:auto 600%}
-  #adCatsSprite.play{animation:catsStopMotion 5.2s steps(5,end) forwards}
-  @keyframes catsStopMotion{from{background-position:center top}to{background-position:center bottom}}
+    #adCatsImage{display:block;width:100%;height:100%;object-fit:cover;object-position:center center;background:#080512}
   #adCatsAudio{display:none}
     .ad-video-info{width:100%;padding:2vh 5vw}
     .ad-video-brand{margin-bottom:1.3vh}
@@ -302,7 +298,7 @@
 <div id="adVideoBreak" aria-hidden="true">
   <div class="ad-video-layout">
     <div class="ad-video-visual">
-      <div id="adCatsSprite" aria-label="Стоп-моушен с двумя котиками"></div><audio id="adCatsAudio" preload="auto"></audio>
+      <img id="adCatsImage" alt="Два котика" decoding="async"><audio id="adCatsAudio" preload="auto"></audio>
       <div class="ad-video-stamp">★ CAT CAM ★</div>
     </div>
     <div class="ad-video-info">
@@ -1201,11 +1197,12 @@ function playAd(){
   else showAdVideo(() => playAdNow());
 }
 
-const CAT_SPRITE_PARTS = [
-  "./media/cats-stopmotion-sprite-01.b64",
-  "./media/cats-stopmotion-sprite-02.b64",
-  "./media/cats-stopmotion-sprite-03.b64",
-  "./media/cats-stopmotion-sprite-04.b64"
+const CAT_IMAGE_PARTS = [
+  "./media/cats-static-00.b64",
+  "./media/cats-static-01.b64",
+  "./media/cats-static-02.b64",
+  "./media/cats-static-03.b64",
+  "./media/cats-static-04.b64"
 ];
 const CAT_AUDIO_PARTS = [
   "./media/cats-stopmotion-audio-01.b64",
@@ -1232,20 +1229,20 @@ function assembleCatsAsset(paths, mimeType){
 }
 
 function prepareCatsMedia(){
-  const sprite = $("adCatsSprite");
+  const image = $("adCatsImage");
   const audio = $("adCatsAudio");
-  if (!sprite || !audio) return Promise.reject(new Error("Cats bumper elements are missing."));
+  if (!image || !audio) return Promise.reject(new Error("Cats bumper elements are missing."));
   if (!catMediaPromise){
     catMediaPromise = Promise.all([
-      assembleCatsAsset(CAT_SPRITE_PARTS, "image/webp"),
+      assembleCatsAsset(CAT_IMAGE_PARTS, "image/webp"),
       assembleCatsAsset(CAT_AUDIO_PARTS, "audio/mpeg")
-    ]).then(([spriteUrl, audioUrl]) => {
-      sprite.style.backgroundImage = 'url("' + spriteUrl + '")';
+    ]).then(([imageUrl, audioUrl]) => {
+      image.src = imageUrl;
       audio.src = audioUrl;
       audio.load();
-      sprite.dataset.ready = "1";
+      image.dataset.ready = "1";
       audio.dataset.ready = "1";
-      return { sprite, audio };
+      return { image, audio };
     }).catch(error => {
       catMediaPromise = null;
       throw error;
@@ -1254,15 +1251,15 @@ function prepareCatsMedia(){
   return catMediaPromise;
 }
 
-prepareCatsMedia().catch(error => console.warn("Cats stop-motion preload failed:", error));
+prepareCatsMedia().catch(error => console.warn("Cats still-image preload failed:", error));
 
 function showAdVideo(done){
   clearTimeout(adVideoTimer);
   const panel = $("adVideoBreak");
-  const sprite = $("adCatsSprite");
+  const image = $("adCatsImage");
   const audio = $("adCatsAudio");
   const list = $("adVideoPrograms");
-  if (!panel || !sprite || !audio || !list){ done(); return; }
+  if (!panel || !image || !audio || !list){ done(); return; }
 
   list.textContent = "";
   const upcoming = [];
@@ -1290,11 +1287,7 @@ function showAdVideo(done){
   void panel.offsetWidth;
   panel.classList.add("on");
 
-  prepareCatsMedia().then(({ sprite, audio }) => {
-    sprite.classList.remove("play");
-    void sprite.offsetWidth;
-    sprite.classList.add("play");
-
+  prepareCatsMedia().then(({ image, audio }) => {
     try {
       audio.pause();
       audio.currentTime = 0;
@@ -1309,14 +1302,13 @@ function showAdVideo(done){
     adVideoTimer = setTimeout(() => {
       panel.classList.remove("on");
       document.body.classList.remove("video-break");
-      sprite.classList.remove("play");
       audio.pause();
       try { audio.currentTime = 0; } catch(e) {}
       adVideoTimer = null;
       done();
     }, 5200);
   }).catch(error => {
-    console.warn("Cats stop-motion bumper could not be prepared:", error);
+    console.warn("Cats still-image bumper could not be prepared:", error);
     panel.classList.remove("on");
     document.body.classList.remove("video-break");
     done();
@@ -1368,11 +1360,9 @@ function hideAdIntros(){
   adVideoTimer = null;
   const slate = $("adSlate");
   const videoPanel = $("adVideoBreak");
-  const sprite = $("adCatsSprite");
   const audio = $("adCatsAudio");
   if (slate) slate.classList.remove("on");
   if (videoPanel) videoPanel.classList.remove("on");
-  if (sprite) sprite.classList.remove("play");
   if (audio){
     audio.pause();
     try { audio.currentTime = 0; } catch(e) {}
@@ -1747,7 +1737,7 @@ prepareFirstPlayer();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=22', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=23', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

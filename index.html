@@ -242,7 +242,7 @@ const GRID = [
   { time: "13:30", show: "Котопес", count: 2 },
   { time: "14:15", show: "Робоцып", count: 2 },
   { time: "15:00", show: "Книжный магазин Блэка", count: 2 },
-  { time: "15:45", show: "Время приключений", count: 3 },
+  { time: "15:45", show: "Время приключений", count: 2 },
   { time: "16:30", show: "Детки из класса 402", count: 2 },
   { time: "17:15", show: "Клиника", count: 2 },
   { time: "18:00", show: "Конь БоДжек", count: 2 },
@@ -260,7 +260,7 @@ const GRID = [
 //    mode: "episode" — после каждой серии, "block" — только после блока серий, "off" — без рекламы.
 //    length — общая длительность ролика ("38:20"), chapters — таймкоды начала рекламных блоков из описания ролика.
 const ADS = {
-  mode: "episode",
+  mode: "block",
   targetSeconds: 150,
   maxSeconds: 240,
   // Целые рекламные блоки: играются от начала до конца, без нарезки.
@@ -521,27 +521,69 @@ function startNext(){
       p.on("inited", () => forceFullVolume(p));
       p.on("started", () => forceFullVolume(p));
       let segmentStarted = false;
-      let segmentPoll = null;
-      const stopAtChapterEnd = () => {
-        if (!item || !Number.isFinite(item.end)) return;
+      let endPoll = null;
+      let lastTime = 0;
+      let finishHandled = false;
+
+      const clearEndMonitor = () => {
+        if (endPoll) clearInterval(endPoll);
+        endPoll = null;
+      };
+
+      // Завершаем серию только один раз. Это важно, если VK одновременно
+      // присылает ended и успевает автоматически включить следующий ролик плейлиста.
+      const finishEpisode = () => {
+        if (finishHandled || token !== playToken) return;
+        finishHandled = true;
+        clearEndMonitor();
+        onEpisodeEnded();
+      };
+
+      // VK иногда продолжает следующий ролик внутри iframe и не передаёт ended.
+      // Поэтому контролируем текущую позицию и длительность через JS API.
+      const checkPlaybackEnd = () => {
+        if (token !== playToken || finishHandled) {
+          clearEndMonitor();
+          return;
+        }
         try {
           const current = p.getCurrentTime();
-          if (Number.isFinite(current) && current >= item.end - 0.8) {
-            clearInterval(segmentPoll);
-            if (token === playToken) onEpisodeEnded();
+          const duration = p.getDuration();
+          if (!Number.isFinite(current)) return;
+
+          // Для нарезанных глав (например, Робоцып) end — абсолютный таймкод исходника.
+          if (Number.isFinite(item.end)) {
+            if (current >= item.end - 0.65) finishEpisode();
+          } else if (Number.isFinite(duration) && duration > 2 && current >= duration - 0.65) {
+            finishEpisode();
+          } else if (lastTime > 10 && current < 2 && lastTime > current + 5) {
+            // Резкий сброс таймера означает, что VK переключился на следующий ролик
+            // внутри своего плейлиста. Немедленно возвращаем управление эфирной сетке.
+            finishEpisode();
           }
+          lastTime = current;
         } catch(e) {}
       };
-      if (Number.isFinite(item.start) && item.start > 0) {
-        p.on("started", () => {
-          if (segmentStarted || token !== playToken) return;
+
+      const startEndMonitor = () => {
+        if (!endPoll && token === playToken) endPoll = setInterval(checkPlaybackEnd, 250);
+      };
+
+      p.on("inited", startEndMonitor);
+      p.on("started", () => {
+        forceFullVolume(p);
+        startEndMonitor();
+        if (Number.isFinite(item.start) && item.start > 0 && !segmentStarted) {
           segmentStarted = true;
           try { p.seek(item.start); } catch(e) {}
-          segmentPoll = setInterval(stopAtChapterEnd, 500);
-        });
-      }
-      p.on("ended", () => { clearInterval(segmentPoll); if (token === playToken) onEpisodeEnded(); });
-      p.on("error", () => { clearInterval(segmentPoll); if (token === playToken) scheduleSkip(token); });
+        }
+      });
+      p.on("timeupdate", checkPlaybackEnd);
+      p.on("ended", finishEpisode);
+      p.on("error", () => {
+        clearEndMonitor();
+        if (token === playToken) scheduleSkip(token);
+      });
     }catch(e){
       $("nowSub").textContent = "Плеер ВК не отдаёт события окончания — переключайте серии клавишей N.";
     }

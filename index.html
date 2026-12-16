@@ -969,7 +969,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=5', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=7', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

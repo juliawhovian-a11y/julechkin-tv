@@ -744,7 +744,9 @@ function playAd(){
   $("nowSub").textContent = "Сейчас продолжим";
   $("nextInfo").innerHTML = nxt ? `Далее: <b>${nxt}</b>` : "";
   flashOverlay();
-} и время в нужном часовом поясе
+}
+
+// Текущая дата и время в нужном часовом поясе
 function nowIn(tz){
   try{
     const parts = new Intl.DateTimeFormat("en-CA", {

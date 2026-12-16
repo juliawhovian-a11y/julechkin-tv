@@ -100,6 +100,74 @@
     .chat-dots i{animation:none}
   }
 
+  /* ---------- классическая рекламная перебивка ---------- */
+  #adSlate{position:fixed;inset:0;z-index:41;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    padding:4vh 5vw 0;box-sizing:border-box;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 34%,#812fe0 0%,#4a1595 48%,#100625 100%);
+    transition:opacity .28s,visibility 0s .28s}
+  #adSlate.on{opacity:1;visibility:visible;transition:opacity .28s}
+  #adSlate::before{content:"";position:absolute;inset:-45%;opacity:.48;
+    background:repeating-conic-gradient(from 2deg at 50% 50%,rgba(255,208,38,.22) 0deg 8deg,transparent 8deg 16deg);
+    animation:adSlateSpin 32s linear infinite}
+  #adSlate::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.23;
+    background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.32) 3px 4px)}
+  @keyframes adSlateSpin{to{transform:rotate(360deg)}}
+  .ad-slate-brand{position:absolute;top:4.5vh;left:5vw;z-index:2;display:flex;align-items:center;gap:12px;
+    color:#ffe16a;font:900 clamp(12px,1.5vw,18px)/1 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+  .ad-slate-mark{display:grid;place-items:center;width:clamp(38px,5vw,62px);height:clamp(38px,5vw,62px);
+    border:2px solid #ffd633;border-radius:15px;background:#32106f;color:#ffd633;
+    font:1000 clamp(19px,2.4vw,30px)/1 Impact,sans-serif;transform:rotate(-7deg);box-shadow:0 6px 0 rgba(0,0,0,.25)}
+  .ad-slate-tag{position:absolute;top:5vh;right:5vw;z-index:2;padding:9px 14px;border:1px solid rgba(255,220,90,.7);
+    border-radius:999px;color:#ffe58a;background:rgba(27,8,66,.5);font:800 11px/1 system-ui,sans-serif;letter-spacing:.16em}
+  .ad-slate-main{position:relative;z-index:2;margin:auto 0 4vh;text-align:center;transform:rotate(-3deg) scale(.8);opacity:0}
+  #adSlate.on .ad-slate-main{animation:adSlatePop .72s cubic-bezier(.15,1.5,.35,1) .18s forwards}
+  @keyframes adSlatePop{to{transform:rotate(-3deg) scale(1);opacity:1}}
+  .ad-slate-kicker{margin-bottom:1.6vh;color:#fff4bc;font:900 clamp(13px,1.6vw,20px)/1 system-ui,sans-serif;
+    letter-spacing:.36em;text-transform:uppercase;text-shadow:0 2px 0 #411081}
+  .ad-slate-word{position:relative;padding:.05em .22em .12em;color:#fff0aa;
+    font:1000 clamp(64px,15vw,220px)/.95 "Arial Black",Impact,sans-serif;letter-spacing:-.055em;
+    -webkit-text-stroke:clamp(2px,.45vw,7px) #35106e;paint-order:stroke fill;
+    text-shadow:0 7px 0 #ff8a00,0 14px 0 #c84418,0 24px 38px rgba(0,0,0,.42)}
+  .ad-slate-word::after{content:"";position:absolute;left:5%;right:5%;bottom:-.11em;height:.075em;border-radius:99px;
+    background:#ffd633;box-shadow:0 0 22px rgba(255,214,51,.7);transform:scaleX(0);transform-origin:left}
+  #adSlate.on .ad-slate-word::after{animation:adSlateUnderline .55s ease-out .75s forwards}
+  @keyframes adSlateUnderline{to{transform:scaleX(1)}}
+  .ad-slate-sub{margin-top:3vh;color:#fff;font:800 clamp(12px,1.5vw,18px)/1.2 system-ui,sans-serif;
+    letter-spacing:.22em;text-transform:uppercase;text-shadow:0 2px 0 #311064}
+  .ad-slate-program{position:relative;z-index:3;flex:0 0 auto;width:calc(100% + 10vw);margin:0 -5vw;
+    padding:clamp(13px,2.3vh,23px) 5vw clamp(17px,2.8vh,27px);box-sizing:border-box;
+    background:linear-gradient(100deg,#ffcf33 0%,#ff9b00 55%,#ffcf33 100%);
+    border-top:5px solid #fff0a6;box-shadow:0 -10px 35px rgba(0,0,0,.24)}
+  .ad-slate-program-title{margin-bottom:11px;color:#36106e;font:1000 clamp(12px,1.6vw,18px)/1 system-ui,sans-serif;
+    letter-spacing:.17em;text-transform:uppercase}
+  #adSlatePrograms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .ad-slate-item{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border-radius:9px;
+    background:rgba(67,16,115,.13);color:#28104f}
+  .ad-slate-time{flex:0 0 auto;color:#461178;font:1000 clamp(12px,1.5vw,17px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .ad-slate-show{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font:850 clamp(12px,1.55vw,17px)/1.1 system-ui,sans-serif}
+  #adSlate.on .ad-slate-item{animation:adSlateItem .4s ease-out both}
+  #adSlate.on .ad-slate-item:nth-child(1){animation-delay:.72s}
+  #adSlate.on .ad-slate-item:nth-child(2){animation-delay:.92s}
+  #adSlate.on .ad-slate-item:nth-child(3){animation-delay:1.12s}
+  @keyframes adSlateItem{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  @media(max-width:620px){
+    #adSlate{padding:3vh 4vw 0}
+    .ad-slate-brand{top:3vh;left:4vw;gap:8px;font-size:10px}
+    .ad-slate-tag{top:3.3vh;right:4vw;font-size:9px;padding:7px 9px}
+    .ad-slate-main{margin-bottom:6vh}
+    .ad-slate-word{font-size:clamp(55px,17vw,110px)}
+    .ad-slate-program{width:calc(100% + 8vw);margin:0 -4vw;padding:13px 4vw 17px}
+    #adSlatePrograms{grid-template-columns:1fr;gap:6px}
+    .ad-slate-item{padding:7px 10px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #adSlate::before{animation:none}
+    #adSlate.on .ad-slate-main{animation:none;transform:none;opacity:1}
+    #adSlate.on .ad-slate-word::after{animation:none;transform:scaleX(1)}
+    #adSlate.on .ad-slate-item{animation:none;opacity:1;transform:none}
+  }
+
   #guide{position:fixed;top:0;right:0;bottom:0;width:min(380px,90vw);z-index:25;background:rgba(10,10,18,.94);padding:22px;overflow:auto;
          transform:translateX(100%);transition:transform .3s}
   #guide.show{transform:none}
@@ -231,6 +299,20 @@
       </div>
     </div>
     <div class="chat-foot"><span>★ JULECHKIN-TV ★</span><span>Возвращаемся после рекламы <strong>→</strong></span></div>
+  </div>
+</div>
+
+<div id="adSlate" aria-hidden="true">
+  <div class="ad-slate-brand"><span class="ad-slate-mark">J!</span><span>Julechkin-TV</span></div>
+  <div class="ad-slate-tag">СЛУЖБА ВЕЩАНИЯ · 24/7</div>
+  <div class="ad-slate-main">
+    <div class="ad-slate-kicker">Небольшая пауза</div>
+    <div class="ad-slate-word">РЕКЛАМА</div>
+    <div class="ad-slate-sub">Оставайтесь с нами</div>
+  </div>
+  <div class="ad-slate-program">
+    <div class="ad-slate-program-title">Далее в эфире · ближайшие передачи</div>
+    <div id="adSlatePrograms"></div>
   </div>
 </div>
 
@@ -805,7 +887,7 @@ function startBlock(i){
 
 function playNext(){
   clearTimeout(errTimer);
-  hideAdChat();
+  hideAdIntros();
   const dayChanged = syncScheduleDay();
   // Проверяем сетку по Минску при каждом переходе между видео.
   const clockBlock = pickBlockByClock();
@@ -1000,7 +1082,48 @@ function onEpisodeEnded(){
 }
 
 function playAd(){
-  showAdChat(() => playAdNow());
+  // Случайно выбираем одну из двух фирменных перебивок.
+  if (Math.random() < 0.5) showAdChat(() => playAdNow());
+  else showAdSlate(() => playAdNow());
+}
+
+function showAdSlate(done){
+  clearTimeout(adSlateTimer);
+  const panel = $("adSlate");
+  const list = $("adSlatePrograms");
+  if (!panel || !list){ done(); return; }
+
+  list.textContent = "";
+  const upcoming = [];
+  if (movieDue()) upcoming.push({ time: MOVIES.time, title: "Кино дня" });
+  for (let k = 1; k <= GRID.length && upcoming.length < 3; k++){
+    const block = GRID[(blockIdx + k) % GRID.length];
+    if (hasEpisodes(block)) upcoming.push({ time: block.time, title: block.show });
+  }
+
+  upcoming.slice(0,3).forEach(item => {
+    const row = document.createElement("div");
+    row.className = "ad-slate-item";
+    const time = document.createElement("span");
+    time.className = "ad-slate-time";
+    time.textContent = item.time;
+    const title = document.createElement("span");
+    title.className = "ad-slate-show";
+    title.textContent = item.title;
+    row.append(time,title);
+    list.appendChild(row);
+  });
+
+  document.body.classList.add("ad", "slate-break");
+  panel.classList.remove("on");
+  void panel.offsetWidth;
+  panel.classList.add("on");
+  adSlateTimer = setTimeout(() => {
+    panel.classList.remove("on");
+    document.body.classList.remove("slate-break");
+    adSlateTimer = null;
+    done();
+  }, 6600);
 }
 
 function showAdChat(done){
@@ -1019,12 +1142,16 @@ function showAdChat(done){
   }, 6600);
 }
 
-function hideAdChat(){
+function hideAdIntros(){
   clearTimeout(adChatTimer);
+  clearTimeout(adSlateTimer);
   adChatTimer = null;
-  const panel = $("adChat");
-  if (panel) panel.classList.remove("on");
-  document.body.classList.remove("chat-break");
+  adSlateTimer = null;
+  const chat = $("adChat");
+  const slate = $("adSlate");
+  if (chat) chat.classList.remove("on");
+  if (slate) slate.classList.remove("on");
+  document.body.classList.remove("chat-break", "slate-break");
 }
 
 function playAdNow(){
@@ -1201,6 +1328,7 @@ function playMovie(){
 // ---------- заставка «Далее на …» ----------
 let bumperTimer = null, bumperDone = null;
 let adChatTimer = null;
+let adSlateTimer = null;
 
 function peekNext(){
   if (movieDue()) return { title: "Вечерний фильм", sub: `${MOVIES.time} · кино дня` };
@@ -1367,7 +1495,7 @@ updateGuide();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=14', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=15', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

@@ -878,6 +878,7 @@ if (ADS.mode !== "off" && adSegs.length === 0) problems.push("Реклама: н
 let ptr = store.get("ptr", {});           // show -> индекс следующей серии
 let blockIdx = 0, queue = [], playToken = 0, errTimer = null, hideTimer = null, scheduleTimer = null;
 let currentItem = null, currentBlockDone = 0;
+let preparedFirstPlayer = null;
 
 function renderStartInfo(){
   const total = Object.values(eps).reduce((a, x) => a + x.length, 0);
@@ -965,15 +966,61 @@ function playNext(){
   showBumper(peekNext(), startNext);
 }
 
-function startNext(){
+function videoEmbedUrl(item, autoplay){
+  const v = item.v;
+  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=${autoplay ? 1 : 0}&js_api=1`;
+  if (v.hash) src += `&hash=${v.hash}`;
+  return src;
+}
+
+function prepareFirstPlayer(){
+  if (preparedFirstPlayer || movieDue()) return;
+  blockIdx = pickBlockByClock();
+  if (!queue.length && !startBlock(blockIdx)) return;
+  const item = queue[0];
+  if (!item) return;
+  const button = $("go");
+  if (button){
+    button.disabled = true;
+    button.textContent = "Загружаем эфир…";
+  }
+  const frame = document.createElement("iframe");
+  frame.referrerPolicy = "no-referrer";
+  frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock";
+  frame.allowFullscreen = true;
+  frame.src = videoEmbedUrl(item, false);
+  frame.addEventListener("load", () => {
+    try {
+      const player = VK.VideoPlayer(frame);
+      preparedFirstPlayer = { item, frame, player, blockIdx };
+      if (button){
+        button.disabled = false;
+        button.textContent = "▶ Включить эфир";
+      }
+      $("startinfo").textContent = "Эфир готов к запуску.";
+    } catch(error) {
+      console.warn("Could not initialise the prepared VK player:", error);
+      if (button){
+        button.disabled = false;
+        button.textContent = "▶ Включить эфир";
+      }
+      $("startinfo").textContent = "Не удалось заранее подготовить плеер. Нажми «Включить эфир» ещё раз.";
+    }
+  }, { once: true });
+  const stage = $("stage");
+  stage.innerHTML = "";
+  stage.appendChild(frame);
+}
+
+function startNext(userGesture = false){
   clearTimeout(errTimer);
   if (syncScheduleDay()) startBlock(pickBlockByClock());
   document.body.classList.remove("ad");
-  if (movieDue() && playMovie()) return;
+  if (movieDue() && playMovie()){
+    preparedFirstPlayer = null;
+    return;
+  }
   if (queue.length === 0){
-    // Никакой эфирной паузы: после последней серии блока и рекламы
-    // сразу запускаем следующую передачу. Если за это время уже наступил
-    // более поздний слот расписания — начинаем именно его.
     const clockBlock = pickBlockByClock();
     let targetIdx = clockBlock;
     if (clockBlock === blockIdx){
@@ -983,128 +1030,97 @@ function startNext(){
     clearTimeout(scheduleTimer);
     if (!startBlock(targetIdx)) return;
   }
+
   const item = queue.shift();
   currentItem = item;
-
-  // Persist the episode currently being played, not the end of the prepared block.
   ptr[item.show] = (item.num - 1) % item.total;
   store.set("ptr", ptr);
-
   const savedCheckpoint = store.get("playbackCheckpoint", null);
   if (savedCheckpoint && savedCheckpoint.show === item.show &&
       savedCheckpoint.num === item.num && Number.isFinite(savedCheckpoint.time) &&
-      savedCheckpoint.time > 2) {
-    item.resumeAt = savedCheckpoint.time;
-  }
-
+      savedCheckpoint.time > 2) item.resumeAt = savedCheckpoint.time;
   currentBlockDone++;
   const token = ++playToken;
 
-  const v = item.v;
-  let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=1&js_api=1`;
-  if (v.hash) src += `&hash=${v.hash}`;
+  const prepared = preparedFirstPlayer &&
+    preparedFirstPlayer.item.show === item.show &&
+    preparedFirstPlayer.item.num === item.num &&
+    preparedFirstPlayer.blockIdx === blockIdx ? preparedFirstPlayer : null;
+  if (prepared) preparedFirstPlayer = null;
 
   const stage = $("stage");
-  stage.innerHTML = "";
-  const f = document.createElement("iframe");
-  // Mimic a local HTML file: do not send the GitHub Pages origin as the VK embed referrer.
-  f.referrerPolicy = "no-referrer";
-  f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
-  f.allowFullscreen = true;
-  f.addEventListener("load", () => {
-    if (token !== playToken) return;
-    try{
-      const p = VK.VideoPlayer(f);
-      forceFullVolume(p);
-      p.on("inited", () => forceFullVolume(p));
-      p.on("started", () => forceFullVolume(p));
-      let segmentStarted = false;
-      let endPoll = null;
-      let lastTime = 0;
-      let lastCheckpointTime = -1;
-      let finishHandled = false;
-
-      const clearEndMonitor = () => {
-        if (endPoll) clearInterval(endPoll);
-        endPoll = null;
-      };
-
-      const finishEpisode = () => {
-        if (finishHandled || token !== playToken) return;
-        finishHandled = true;
-        clearEndMonitor();
-        try { p.pause(); } catch(e) {}
-        onEpisodeEnded();
-      };
-
-      const checkPlaybackEnd = (state) => {
-        if (token !== playToken || finishHandled) {
-          clearEndMonitor();
-          return;
-        }
-        try {
-          const stateTime = state && Number(state.time);
-          const stateDuration = state && Number(state.duration);
-          const current = Number.isFinite(stateTime) ? stateTime : p.getCurrentTime();
-          const duration = Number.isFinite(stateDuration) ? stateDuration : p.getDuration();
-          if (!Number.isFinite(current)) return;
-
-          // Store the current position roughly every five seconds so a reload resumes this episode.
-          if (Math.abs(current - lastCheckpointTime) >= 5) {
-            store.set("playbackCheckpoint", {
-              show: item.show,
-              num: item.num,
-              time: current
-            });
-            lastCheckpointTime = current;
-          }
-
-          if (Number.isFinite(item.end) && current >= item.end - 0.75) {
-            finishEpisode();
-            return;
-          }
-          if (!Number.isFinite(item.end) && Number.isFinite(duration) && duration > 2 && current >= duration - 0.75) {
-            finishEpisode();
-            return;
-          }
-          if (lastTime > 10 && current < 2 && lastTime - current > 5) {
-            finishEpisode();
-            return;
-          }
-          lastTime = current;
-        } catch(e) {}
-      };
-
-      const startEndMonitor = () => {
-        if (!endPoll && token === playToken) endPoll = setInterval(() => checkPlaybackEnd(), 250);
-      };
-
-      p.on("inited", startEndMonitor);
-      p.on("started", () => {
-        forceFullVolume(p);
-        startEndMonitor();
-        const resumePosition = Number.isFinite(item.resumeAt) ? item.resumeAt : item.start;
-        if (Number.isFinite(resumePosition) && resumePosition > 0 && !segmentStarted) {
-          segmentStarted = true;
-          try { p.seek(resumePosition); } catch(e) {}
-        }
-      });
-      p.on("timeupdate", state => checkPlaybackEnd(state));
-      p.on("ended", finishEpisode);
-      p.on("error", () => {
-        clearEndMonitor();
-        if (token === playToken) scheduleSkip(token);
-      });
-    }catch(e){
-      $("nowSub").textContent = "Плеер ВК не отдаёт события окончания — переключайте серии клавишей N.";
+  const frame = prepared ? prepared.frame : document.createElement("iframe");
+  if (!prepared){
+    frame.referrerPolicy = "no-referrer";
+    frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock";
+    frame.allowFullscreen = true;
+    frame.addEventListener("load", () => {
+      if (token !== playToken) return;
+      try { setupEpisodePlayer(VK.VideoPlayer(frame)); }
+      catch(error){ $("nowSub").textContent = "Плеер ВК не инициализировался — переключай серии клавишей N."; }
+    }, { once: true });
+    frame.src = videoEmbedUrl(item, true);
+    stage.innerHTML = "";
+    stage.appendChild(frame);
+  } else {
+    setupEpisodePlayer(prepared.player);
+    if (userGesture){
+      try {
+        const result = prepared.player.play();
+        if (result && typeof result.catch === "function") result.catch(error => console.warn("VK player play() was blocked:", error));
+      } catch(error){ console.warn("VK player play() failed:", error); }
     }
-  });
-  f.src = src;
-  stage.appendChild(f);
+    forceFullVolume(prepared.player);
+  }
 
-  // если плеер вообще не загрузился
+  function setupEpisodePlayer(p){
+    forceFullVolume(p);
+    p.on("inited", () => forceFullVolume(p));
+    p.on("started", () => forceFullVolume(p));
+    let segmentStarted = false, endPoll = null, lastTime = 0, lastCheckpointTime = -1, finishHandled = false;
+    const clearEndMonitor = () => { if (endPoll) clearInterval(endPoll); endPoll = null; };
+    const finishEpisode = () => {
+      if (finishHandled || token !== playToken) return;
+      finishHandled = true;
+      clearEndMonitor();
+      try { p.pause(); } catch(e) {}
+      onEpisodeEnded();
+    };
+    const checkPlaybackEnd = (state) => {
+      if (token !== playToken || finishHandled){ clearEndMonitor(); return; }
+      try {
+        const stateTime = state && Number(state.time);
+        const stateDuration = state && Number(state.duration);
+        const current = Number.isFinite(stateTime) ? stateTime : p.getCurrentTime();
+        const duration = Number.isFinite(stateDuration) ? stateDuration : p.getDuration();
+        if (!Number.isFinite(current)) return;
+        if (Math.abs(current - lastCheckpointTime) >= 5){
+          store.set("playbackCheckpoint", { show:item.show, num:item.num, time:current });
+          lastCheckpointTime = current;
+        }
+        if (Number.isFinite(item.end) && current >= item.end - 0.75){ finishEpisode(); return; }
+        if (!Number.isFinite(item.end) && Number.isFinite(duration) && duration > 2 && current >= duration - 0.75){ finishEpisode(); return; }
+        if (lastTime > 10 && current < 2 && lastTime - current > 5){ finishEpisode(); return; }
+        lastTime = current;
+      } catch(e) {}
+    };
+    const startEndMonitor = () => { if (!endPoll && token === playToken) endPoll = setInterval(() => checkPlaybackEnd(), 250); };
+    p.on("inited", startEndMonitor);
+    p.on("started", () => {
+      forceFullVolume(p);
+      startEndMonitor();
+      const resumePosition = Number.isFinite(item.resumeAt) ? item.resumeAt : item.start;
+      if (Number.isFinite(resumePosition) && resumePosition > 0 && !segmentStarted){
+        segmentStarted = true;
+        try { p.seek(resumePosition); } catch(e) {}
+      }
+    });
+    p.on("timeupdate", state => checkPlaybackEnd(state));
+    p.on("ended", finishEpisode);
+    p.on("error", () => { clearEndMonitor(); if (token === playToken) scheduleSkip(token); });
+  }
+
   errTimer = setTimeout(() => {}, 0);
-
   updateOverlay();
   updateGuide();
   flashOverlay();
@@ -1700,33 +1716,38 @@ async function keepAwake(){
 }
 
 $("go").addEventListener("click", () => {
+  if (!preparedFirstPlayer && !movieDue()){
+    $("startinfo").textContent = "Плеер ещё загружается. Подожди немного и нажми снова.";
+    return;
+  }
   $("start").style.display = "none";
   document.body.classList.add("live");
   keepAwake();
   wake();
-  blockIdx = pickBlockByClock();
-  // стартуем с блока «по часам»; индекс на шаг назад, чтобы startBlock взял именно его
-  if (!startBlock(blockIdx)){
-    $("start").style.display = "flex";
-    $("startinfo").innerHTML = `<span class="warn">Ни в одном блоке сетки нет рабочих ссылок. Замените заглушки в блоке SHOWS.</span>`;
-    return;
+  if (preparedFirstPlayer){
+    startNext(true);
+  } else {
+    blockIdx = pickBlockByClock();
+    if (!startBlock(blockIdx)){
+      $("start").style.display = "flex";
+      $("startinfo").innerHTML = `<span class="warn">Ни в одном блоке сетки нет рабочих ссылок. Замените заглушки в блоке SHOWS.</span>`;
+      return;
+    }
+    startNext(true);
   }
-  // Start the first VK iframe immediately inside this click handler.
-  // Showing the channel bumper first would consume Safari's user-activation window
-  // and VK would then wait for a second manual Play click.
-  startNext();
 });
 
 initBrand();
 renderStartInfo();
 updateGuide();
+prepareFirstPlayer();
 </script>
 
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=21', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=22', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

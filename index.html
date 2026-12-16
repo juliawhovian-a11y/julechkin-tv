@@ -767,6 +767,7 @@ function movieDue(){
 }
 
 function playMovie(){
+  currentItem = null;
   const list = MOVIES.list.map(parseVk).filter(Boolean);
   if (!list.length) return false;
   store.set("movieDay", nowIn(MOVIES.timezone).day);
@@ -923,7 +924,11 @@ document.addEventListener("mousemove", () => { wake(); if (currentItem) flashOve
 
 document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
-  if (k === "n" || k === "т"){ if (bumperDone) skipBumper(); else playNext(); }
+  if (k === "n" || k === "т"){
+    if (bumperDone) skipBumper();
+    else if (document.body.classList.contains("ad") || !currentItem) playNext();
+    else onEpisodeEnded();
+  }
   else if (k === "b" || k === "и"){ queue = []; playNext(); }
   else if (k === "g" || k === "п") $("guide").classList.toggle("show");
   else if (k === "h" || k === "р") $("bar").classList.toggle("show");

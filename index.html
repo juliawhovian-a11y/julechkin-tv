@@ -1414,8 +1414,8 @@ function resolveYouTubePlaylistVideoIds(playlistId){
         },
         events: {
           onReady: () => {
-            readIds();
             pollTimer = setInterval(readIds, 500);
+            readIds();
           },
           onError: event => fail(new Error("YouTube playlist error " + (event && event.data)))
         }

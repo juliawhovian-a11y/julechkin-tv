@@ -1435,11 +1435,15 @@ async function loadYouTubePlaylistSources(){
       title: "Серия " + (index + 1)
     }));
 
-    // Old VK episode positions do not correspond to this much shorter translated playlist.
-    ptr[show] = 0;
-    store.set("ptr", ptr);
-    const checkpoint = store.get("playbackCheckpoint", null);
-    if (checkpoint && checkpoint.show === show) store.set("playbackCheckpoint", null);
+    // Reset the old VK episode index only once for this YouTube source; keep progress on later launches.
+    const migrationKey = `sourceMigration:${show}:${playlistId}`;
+    if (!store.get(migrationKey, false)){
+      ptr[show] = 0;
+      store.set("ptr", ptr);
+      const checkpoint = store.get("playbackCheckpoint", null);
+      if (checkpoint && checkpoint.show === show) store.set("playbackCheckpoint", null);
+      store.set(migrationKey, true);
+    }
     console.info("Loaded YouTube playlist:", show, videoIds.length, "episodes");
   }
 }

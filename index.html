@@ -798,129 +798,108 @@ SHOWS["Рик и Морти"] = [
 //    Дальше блоки идут по кругу, друг за другом, без пауз.
 // Недельная сетка вещания. Время указано по Минску (Europe/Minsk).
 // Понедельник/четверг, вторник/пятница, среда/суббота и отдельное воскресенье.
+// Семь самостоятельных сеток. Время — ориентир по Минску (Europe/Minsk).
+// 09:00 — отдельная утренняя ротация; 16:30 — один сериал из детской тройки;
+// 23:15 — ровно одно реалити-шоу за день.
+const WEEKLY_TIMES = [
+  "00:00","00:45","01:30","02:15","03:00","03:45","04:30","05:15","06:00",
+  "09:00","10:30","11:15","12:00","12:45","13:30","14:00","14:15","15:00",
+  "15:45","16:30","17:15","18:00","18:45","19:30","20:15","21:00","21:45",
+  "22:30","23:15"
+];
+
+const DAILY_ROTATION_SHOWS = [
+  "Царь горы",
+  "Клиника",
+  "Барашек Шон",
+  "Котопес",
+  "Робоцып",
+  "Книжный магазин Блэка",
+  "Время приключений",
+  "Конь БоДжек",
+  "Дарья",
+  "Футурама",
+  "Южный парк",
+  "Доктор Кац",
+  "Крутые бобры",
+  "Космический призрак",
+  "Команда Фастфуд",
+  "Дятел Вуди",
+  "Утиные истории",
+  "Чёрный плащ",
+  "Весёлые мелодии",
+  "Эон Флакс",
+  "Рик и Морти",
+  "Бивис и Баттхед",
+  "Байки из склепа",
+  "Доктор Кто",
+  "Человек-паук",
+  "Зена — королева воинов",
+  "Доктор Кто: Новогодний спецвыпуск"
+];
+
+function makeWeeklyDay({ morning, kids, reality, offset }) {
+  const remainingShows = DAILY_ROTATION_SHOWS.filter(show => show !== morning);
+  const shift = ((offset % remainingShows.length) + remainingShows.length) % remainingShows.length;
+  const rotatedShows = remainingShows.slice(shift).concat(remainingShows.slice(0, shift));
+  const otherTimes = WEEKLY_TIMES.filter(time => time !== "09:00" && time !== "16:30" && time !== "23:15");
+  let showIndex = 0;
+
+  return WEEKLY_TIMES.map(time => {
+    let show;
+    if (time === "09:00") show = morning;
+    else if (time === "16:30") show = kids;
+    else if (time === "23:15") show = reality;
+    else show = rotatedShows[showIndex++];
+
+    return { time, show, count: show === "Весёлые мелодии" ? 3 : 2 };
+  });
+}
+
 const WEEKLY_GRIDS = {
-  monThu: [
-    { time: "10:30", show: "Царь горы", count: 2 },
-    { time: "11:15", show: "Клиника", count: 2 },
-    { time: "12:00", show: "Барашек Шон", count: 2 },
-    { time: "12:45", show: "Что с Энди", count: 2 },
-    { time: "13:30", show: "Котопес", count: 2 },
-    { time: "14:15", show: "Робоцып", count: 2 },
-    { time: "15:00", show: "Книжный магазин Блэка", count: 2 },
-    { time: "15:45", show: "Время приключений", count: 2 },
-    { time: "16:30", show: "Детки из класса 402", count: 2 },
-    { time: "17:15", show: "Клиника", count: 2 },
-    { time: "18:00", show: "Конь БоДжек", count: 2 },
-    { time: "18:45", show: "Дарья", count: 2 },
-    { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
-    { time: "20:15", show: "Футурама", count: 2 },
-    { time: "21:00", show: "Южный парк", count: 2 },
-    { time: "21:45", show: "Доктор Кац", count: 2 },
-    { time: "22:30", show: "Робоцып", count: 2 },
-    { time: "23:15", show: "Простая жизнь", count: 2 },
-    { time: "00:00", show: "Осборны", count: 2 },
-    { time: "00:45", show: "Жизнь с Луи", count: 2 },
-    { time: "01:30", show: "Крутые бобры", count: 2 },
-    { time: "02:15", show: "Космический призрак", count: 2 },
-    { time: "03:00", show: "Команда Фастфуд", count: 2 },
-    { time: "09:00", show: "Дятел Вуди", count: 2 },
-    { time: "14:00", show: "Утиные истории", count: 2 },
-    { time: "03:45", show: "Чёрный плащ", count: 2 },
-    { time: "04:30", show: "Весёлые мелодии", count: 3 },
-    { time: "05:15", show: "Эон Флакс", count: 2 },
-    { time: "06:00", show: "Рик и Морти", count: 2 }
-  ],
-  tueFri: [
-    { time: "10:30", show: "Барашек Шон", count: 2 },
-    { time: "11:15", show: "Что с Энди", count: 2 },
-    { time: "12:00", show: "Царь горы", count: 2 },
-    { time: "12:45", show: "Клиника", count: 2 },
-    { time: "13:30", show: "Книжный магазин Блэка", count: 2 },
-    { time: "14:15", show: "Дарья", count: 2 },
-    { time: "15:00", show: "Нейтан спешит на выручку", count: 2 },
-    { time: "15:45", show: "Футурама", count: 2 },
-    { time: "16:30", show: "Время приключений", count: 2 },
-    { time: "17:15", show: "Котопес", count: 2 },
-    { time: "18:00", show: "Конь БоДжек", count: 2 },
-    { time: "18:45", show: "Доктор Кац", count: 2 },
-    { time: "19:30", show: "Южный парк", count: 2 },
-    { time: "20:15", show: "Робоцып", count: 2 },
-    { time: "21:00", show: "Клиника", count: 2 },
-    { time: "21:45", show: "Дарья", count: 2 },
-    { time: "22:30", show: "Барашек Шон", count: 2 },
-    { time: "23:15", show: "Бивис и Баттхед", count: 2 },
-    { time: "00:00", show: "Байки из склепа", count: 2 },
-    { time: "00:45", show: "Доктор Кто", count: 2 },
-    { time: "01:30", show: "Человек-паук", count: 2 },
-    { time: "02:15", show: "Зена — королева воинов", count: 2 },
-    { time: "03:00", show: "Осборны", count: 2 },
-    { time: "09:00", show: "Дятел Вуди", count: 2 },
-    { time: "14:00", show: "Утиные истории", count: 2 },
-    { time: "03:45", show: "Чёрный плащ", count: 2 },
-    { time: "04:30", show: "Весёлые мелодии", count: 3 },
-    { time: "05:15", show: "Эон Флакс", count: 2 },
-    { time: "06:00", show: "Рик и Морти", count: 2 }
-  ],
-  wedSat: [
-    { time: "10:30", show: "Детки из класса 402", count: 2 },
-    { time: "11:15", show: "Барашек Шон", count: 2 },
-    { time: "12:00", show: "Время приключений", count: 2 },
-    { time: "12:45", show: "Котопес", count: 2 },
-    { time: "13:30", show: "Что с Энди", count: 2 },
-    { time: "14:15", show: "Царь горы", count: 2 },
-    { time: "15:00", show: "Доктор Кац", count: 2 },
-    { time: "15:45", show: "Книжный магазин Блэка", count: 2 },
-    { time: "16:30", show: "Клиника", count: 2 },
-    { time: "17:15", show: "Футурама", count: 2 },
-    { time: "18:00", show: "Конь БоДжек", count: 2 },
-    { time: "18:45", show: "Дарья", count: 2 },
-    { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
-    { time: "20:15", show: "Южный парк", count: 2 },
-    { time: "21:00", show: "Робоцып", count: 2 },
-    { time: "21:45", show: "Время приключений", count: 2 },
-    { time: "22:30", show: "Детки из класса 402", count: 2 },
-    { time: "23:15", show: "Простая жизнь", count: 2 },
-    { time: "00:00", show: "Доктор Кто: Новогодний спецвыпуск", count: 2 },
-    { time: "00:45", show: "Зена — королева воинов", count: 2 },
-    { time: "01:30", show: "Команда Фастфуд", count: 2 },
-    { time: "02:15", show: "Байки из склепа", count: 2 },
-    { time: "03:00", show: "Крутые бобры", count: 2 },
-    { time: "09:00", show: "Дятел Вуди", count: 2 },
-    { time: "14:00", show: "Утиные истории", count: 2 },
-    { time: "03:45", show: "Чёрный плащ", count: 2 },
-    { time: "04:30", show: "Весёлые мелодии", count: 3 },
-    { time: "05:15", show: "Эон Флакс", count: 2 },
-    { time: "06:00", show: "Рик и Морти", count: 2 }
-  ],
-  sunday: [
-    { time: "10:30", show: "Барашек Шон", count: 2 },
-    { time: "11:15", show: "Детки из класса 402", count: 2 },
-    { time: "12:00", show: "Котопес", count: 2 },
-    { time: "12:45", show: "Что с Энди", count: 2 },
-    { time: "13:30", show: "Время приключений", count: 2 },
-    { time: "14:15", show: "Книжный магазин Блэка", count: 2 },
-    { time: "15:00", show: "Футурама", count: 2 },
-    { time: "15:45", show: "Царь горы", count: 2 },
-    { time: "16:30", show: "Клиника", count: 2 },
-    { time: "17:15", show: "Доктор Кац", count: 2 },
-    { time: "18:00", show: "Конь БоДжек", count: 2 },
-    { time: "18:45", show: "Дарья", count: 2 },
-    { time: "19:30", show: "Нейтан спешит на выручку", count: 2 },
-    { time: "20:15", show: "Южный парк", count: 2 },
-    { time: "21:00", show: "Робоцып", count: 2 },
-    { time: "21:45", show: "Барашек Шон", count: 2 },
-    { time: "22:30", show: "Футурама", count: 2 },
-    { time: "23:15", show: "Бивис и Баттхед", count: 2 },
-    { time: "00:00", show: "Космический призрак", count: 2 },
-    { time: "00:45", show: "Человек-паук", count: 2 },
-    { time: "01:30", show: "Жизнь с Луи", count: 2 },
-    { time: "02:15", show: "Доктор Кто", count: 2 },
-    { time: "03:00", show: "Осборны", count: 2 },
-    { time: "09:00", show: "Дятел Вуди", count: 2 },
-    { time: "14:00", show: "Утиные истории", count: 2 },
-    { time: "03:45", show: "Чёрный плащ", count: 2 }
-  ]
-};
+  monday: makeWeeklyDay({
+    morning: "Царь горы",
+    kids: "Детки из класса 402",
+    reality: "Нейтан спешит на выручку",
+    offset: 0
+  }),
+  tuesday: makeWeeklyDay({
+    morning: "Утиные истории",
+    kids: "Что с Энди",
+    reality: "Простая жизнь",
+    offset: 4
+  }),
+  wednesday: makeWeeklyDay({
+    morning: "Дятел Вуди",
+    kids: "Жизнь с Луи",
+    reality: "Осборны",
+    offset: 8
+  }),
+  thursday: makeWeeklyDay({
+    morning: "Барашек Шон",
+    kids: "Детки из класса 402",
+    reality: "Нейтан спешит на выручку",
+    offset: 12
+  }),
+  friday: makeWeeklyDay({
+    morning: "Котопес",
+    kids: "Что с Энди",
+    reality: "Простая жизнь",
+    offset: 16
+  }),
+  saturday: makeWeeklyDay({
+    morning: "Время приключений",
+    kids: "Жизнь с Луи",
+    reality: "Осборны",
+    offset: 20
+  }),
+  sunday: makeWeeklyDay({
+    morning: "Крутые бобры",
+    kids: "Детки из класса 402",
+    reality: "Нейтан спешит на выручку",
+    offset: 24
+  })
+};;
 
 function minskDateKey(){
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -944,11 +923,7 @@ function minskWeekdayLabel(){
 }
 
 function weeklyGridKey(){
-  const day = minskWeekday();
-  if (day === "monday" || day === "thursday") return "monThu";
-  if (day === "tuesday" || day === "friday") return "tueFri";
-  if (day === "wednesday" || day === "saturday") return "wedSat";
-  return "sunday";
+  return minskWeekday();
 }
 
 function makeTodayGrid(){

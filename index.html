@@ -800,7 +800,7 @@ SHOWS["Рик и Морти"] = [
 // Понедельник/четверг, вторник/пятница, среда/суббота и отдельное воскресенье.
 // Семь самостоятельных сеток. Время — ориентир по Минску (Europe/Minsk).
 // 09:00 — отдельная утренняя ротация; 16:30 — один сериал из детской тройки;
-// 23:15 — ровно одно реалити-шоу за день.
+// 18:45 — ровно одно реалити-шоу за день (вечерний прайм-тайм).
 const WEEKLY_TIMES = [
   "00:00","00:45","01:30","02:15","03:00","03:45","04:30","05:15","06:00",
   "09:00","10:30","11:15","12:00","12:45","13:30","14:00","14:15","15:00",
@@ -842,14 +842,14 @@ function makeWeeklyDay({ morning, kids, reality, offset }) {
   const remainingShows = DAILY_ROTATION_SHOWS.filter(show => show !== morning);
   const shift = ((offset % remainingShows.length) + remainingShows.length) % remainingShows.length;
   const rotatedShows = remainingShows.slice(shift).concat(remainingShows.slice(0, shift));
-  const otherTimes = WEEKLY_TIMES.filter(time => time !== "09:00" && time !== "16:30" && time !== "23:15");
+  
   let showIndex = 0;
 
   return WEEKLY_TIMES.map(time => {
     let show;
     if (time === "09:00") show = morning;
     else if (time === "16:30") show = kids;
-    else if (time === "23:15") show = reality;
+    else if (time === "18:45") show = reality;
     else show = rotatedShows[showIndex++];
 
     return { time, show, count: show === "Весёлые мелодии" ? 3 : 2 };

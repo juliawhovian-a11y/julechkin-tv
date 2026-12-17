@@ -107,7 +107,7 @@
   .ad-video-layout{display:flex;width:100%;height:100%;min-height:0}
   .ad-video-visual{position:relative;flex:0 0 36%;width:36%;height:100%;overflow:hidden;
     background:#080512;border-right:5px solid #ffd43b;box-shadow:12px 0 32px rgba(0,0,0,.26);z-index:2}
-  #adCatsImage{display:block;width:100%;height:100%;background-color:#080512;background-image:none;background-repeat:no-repeat;background-size:300% 200%;background-position:0% 0%;opacity:1;transition:opacity .26s ease;will-change:background-position,opacity}
+  #adCatsImage{display:block;width:100%;height:100%;background-color:#080512;background-image:none;background-repeat:no-repeat;background-size:300% 200%;background-position:0% 0%;opacity:1}
   #adCatsAudio{display:none}
   .ad-video-stamp{position:absolute;left:4%;bottom:3.5%;padding:8px 11px;border:1px solid rgba(255,220,90,.8);
     border-radius:999px;background:rgba(28,8,66,.78);color:#ffe27a;font:900 clamp(9px,1vw,13px)/1 system-ui,sans-serif;
@@ -165,7 +165,7 @@
   @media(max-aspect-ratio:4/5){
     .ad-video-layout{flex-direction:column}
     .ad-video-visual{flex:0 0 36%;width:100%;height:36%;border-right:0;border-bottom:5px solid #ffd43b}
-    #adCatsImage{display:block;width:100%;height:100%;background-color:#080512;background-image:none;background-repeat:no-repeat;background-size:300% 200%;background-position:0% 0%;opacity:1;transition:opacity .26s ease;will-change:background-position,opacity}
+    #adCatsImage{display:block;width:100%;height:100%;background-color:#080512;background-image:none;background-repeat:no-repeat;background-size:300% 200%;background-position:0% 0%;opacity:1}
   #adCatsAudio{display:none}
     .ad-video-info{width:100%;padding:2vh 5vw}
     .ad-video-brand{margin-bottom:1.3vh}
@@ -1643,31 +1643,14 @@ const CAT_AUDIO_PARTS = [
 let catMediaPromise = null;
 
 const CAT_SLIDE_POSITIONS = ["0% 0%","50% 0%","100% 0%","0% 100%","50% 100%","100% 100%"];
-let catSlideshowTimer = null;
-let catSlideFadeTimer = null;
+// One photo stays on screen for the full bumper. Move to the next photo on the next bumper.
+let nextCatPhotoIndex = Math.floor(Math.random() * CAT_SLIDE_POSITIONS.length);
 
-function stopCatSlideshow(image){
-  if (catSlideshowTimer) clearInterval(catSlideshowTimer);
-  if (catSlideFadeTimer) clearTimeout(catSlideFadeTimer);
-  catSlideshowTimer = null;
-  catSlideFadeTimer = null;
-  if (image) image.style.opacity = "1";
-}
-
-function startCatSlideshow(image){
-  stopCatSlideshow(image);
-  let index = 0;
-  image.style.backgroundPosition = CAT_SLIDE_POSITIONS[0];
+function setCatPhotoForRotation(image){
+  const index = nextCatPhotoIndex;
+  nextCatPhotoIndex = (nextCatPhotoIndex + 1) % CAT_SLIDE_POSITIONS.length;
+  image.style.backgroundPosition = CAT_SLIDE_POSITIONS[index];
   image.style.opacity = "1";
-  catSlideshowTimer = setInterval(() => {
-    image.style.opacity = "0.02";
-    catSlideFadeTimer = setTimeout(() => {
-      index = (index + 1) % CAT_SLIDE_POSITIONS.length;
-      image.style.backgroundPosition = CAT_SLIDE_POSITIONS[index];
-      image.style.opacity = "1";
-      catSlideFadeTimer = null;
-    }, 260);
-  }, 2000);
 }
 
 
@@ -1747,7 +1730,7 @@ function showAdVideo(done){
   panel.classList.add("on");
 
   prepareCatsMedia().then(({ image, audio }) => {
-    startCatSlideshow(image);
+    setCatPhotoForRotation(image);
     try {
       audio.pause();
       audio.currentTime = 0;
@@ -1763,7 +1746,6 @@ function showAdVideo(done){
     adVideoTimer = setTimeout(() => {
       panel.classList.remove("on");
       document.body.classList.remove("video-break");
-      stopCatSlideshow(image);
       audio.pause();
       audio.loop = false;
       try { audio.currentTime = 0; } catch(e) {}
@@ -1771,7 +1753,6 @@ function showAdVideo(done){
       done();
     }, 12000);
   }).catch(error => {
-    stopCatSlideshow(image);
     console.warn("Cats still-image bumper could not be prepared:", error);
     panel.classList.remove("on");
     document.body.classList.remove("video-break");

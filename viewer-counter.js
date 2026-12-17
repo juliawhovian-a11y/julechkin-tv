@@ -5,8 +5,15 @@
   const number = document.getElementById("viewerCountNumber");
   if (!badge || !number) return;
 
+  const status = document.getElementById("viewerCountStatus");
+  badge.dataset.counterStarted = "true";
   let firstCountReceived = false;
   let connectionTimer = null;
+
+  function setStatus(message) {
+    if (status) status.textContent = message || "";
+    badge.classList.toggle("has-detail", !!message);
+  }
 
   function errorDetails(error) {
     if (!error) return "Неизвестная ошибка";
@@ -21,12 +28,13 @@
     number.textContent = "—";
     const details = errorDetails(error);
     badge.title = "Счётчик не подключился. " + details;
+    setStatus("Счётчик: " + details);
     if (error) console.warn("Julechkin-TV viewer counter:", error);
   }
 
 
   if (!window.firebase || !window.firebase.auth || !window.firebase.database) {
-    showUnavailable(new Error("Firebase SDK не загрузился."));
+    showUnavailable(new Error("Firebase SDK не загрузился. Проверьте соединение с gstatic.com или блокировщик контента."));
     return;
   }
 
@@ -66,8 +74,10 @@
           total += userSnapshot.numChildren();
         });
         number.textContent = String(total);
+        badge.dataset.counterReady = "true";
         badge.classList.remove("error");
         badge.classList.add("ready");
+        setStatus("");
         badge.title = "Сейчас открыто подключений к Julechkin-TV: " + total;
       }, function(error) {
         countListenerStarted = false;
@@ -76,7 +86,7 @@
 
       connectionTimer = setTimeout(function() {
         if (!firstCountReceived) {
-          showUnavailable(new Error("База данных не ответила за 15 секунд. Проверьте подключение и правила Realtime Database."));
+          showUnavailable(new Error("База данных не ответила за 15 секунд. Проверьте URL базы, интернет и опубликованные правила Realtime Database."));
         }
       }, 15000);
     }
@@ -87,7 +97,10 @@
 
       const myConnectionsRef = presenceRef.child(user.uid);
       connectedRef.on("value", function(snapshot) {
-        if (snapshot.val() !== true) return;
+        if (snapshot.val() !== true) {
+          if (!firstCountReceived) setStatus("Ожидаем соединение с Realtime Database…");
+          return;
+        }
 
         const thisConnectionRef = myConnectionsRef.push();
         thisConnectionRef.onDisconnect().remove()
@@ -99,6 +112,7 @@
     }
 
     badge.title = "Подключаемся к Firebase…";
+    setStatus("Подключаемся к Firebase…");
     auth.onAuthStateChanged(function(user) {
       if (user) {
         signInPending = false;

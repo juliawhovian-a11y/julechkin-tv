@@ -231,41 +231,11 @@
     .bc::before,.bc-ticker-text,#bpStars i,.bc-clock i{animation:none !important}
     .bc.on *{animation-duration:.01s !important;animation-delay:0s !important}
   }
-  /* ---------- счётчик зрителей в реальном времени ---------- */
-  #viewerCount{
-    position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:60;
-    display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(88vw,560px);box-sizing:border-box;
-    padding:9px 13px;border:1px solid rgba(255,212,59,.34);border-radius:14px;
-    background:rgba(10,8,18,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-    box-shadow:0 6px 24px rgba(0,0,0,.28);color:#fff;
-    font:700 13px/1.2 var(--sans);letter-spacing:.01em;white-space:nowrap;pointer-events:auto;user-select:none;cursor:help
-  }
-  #viewerCount .vc-main{display:flex;align-items:center;gap:9px;white-space:nowrap}
-  #viewerCount .vc-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#7d8494;box-shadow:0 0 0 3px rgba(125,132,148,.15)}
-  #viewerCount .vc-status{display:none;max-width:100%;white-space:normal;overflow-wrap:anywhere;color:#ffd2a3;font-size:11px;line-height:1.35}
-  #viewerCount.has-detail .vc-status{display:block}
-  #viewerCount.ready .vc-dot{background:#ff3b4e;box-shadow:0 0 0 3px rgba(255,59,78,.16);animation:vcPulse 1.8s ease-out infinite}
-  #viewerCount strong{color:var(--gold);font-variant-numeric:tabular-nums;font-size:14px;min-width:1ch;text-align:right}
-  #viewerCount.error .vc-dot{background:#d59a50;animation:none}
-  @keyframes vcPulse{0%,100%{box-shadow:0 0 0 3px rgba(255,59,78,.16)}50%{box-shadow:0 0 0 6px rgba(255,59,78,0)}}
-  @media (max-aspect-ratio:1/1){
-    #viewerCount{top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));gap:7px;padding:8px 10px;font-size:11px;border-radius:12px}
-    #viewerCount strong{font-size:12px}
-  }
 
 </style>
 
 </head>
 <body>
-
-<div id="viewerCount" aria-live="polite" aria-label="Количество зрителей в реальном времени" title="Открытые подключения к Julechkin-TV">
-  <div class="vc-main">
-    <span class="vc-dot" aria-hidden="true"></span>
-    <span>Сейчас на канале:</span>
-    <strong id="viewerCountNumber">—</strong>
-  </div>
-  <span id="viewerCountStatus" class="vc-status">Подключаем счётчик…</span>
-</div>
 
 
 <div id="start">
@@ -2756,21 +2726,6 @@ loadYouTubePlaylistSources().catch(error => {
 </script>
 
 
-<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-database-compat.js"></script>
-<script src="./viewer-counter.js?v=4"></script>
-
-<script>
-window.setTimeout(function(){
-  var badge = document.getElementById("viewerCount");
-  var status = document.getElementById("viewerCountStatus");
-  if (badge && !badge.dataset.counterStarted && status) {
-    status.textContent = "Файл счётчика не загрузился. Обновите страницу или проверьте блокировщик контента.";
-    badge.classList.add("has-detail","error");
-  }
-}, 8000);
-</script>
 
 <script>
 if ('serviceWorker' in navigator) {

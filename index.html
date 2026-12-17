@@ -238,7 +238,7 @@
     padding:9px 13px;border:1px solid rgba(255,212,59,.34);border-radius:999px;
     background:rgba(10,8,18,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     box-shadow:0 6px 24px rgba(0,0,0,.28);color:#fff;
-    font:700 13px/1.2 var(--sans);letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none
+    font:700 13px/1.2 var(--sans);letter-spacing:.01em;white-space:nowrap;pointer-events:auto;user-select:none;cursor:help
   }
   #viewerCount .vc-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#7d8494;box-shadow:0 0 0 3px rgba(125,132,148,.15)}
   #viewerCount.ready .vc-dot{background:#ff3b4e;box-shadow:0 0 0 3px rgba(255,59,78,.16);animation:vcPulse 1.8s ease-out infinite}
@@ -2753,7 +2753,7 @@ loadYouTubePlaylistSources().catch(error => {
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-database-compat.js"></script>
-<script src="./viewer-counter.js?v=2"></script>
+<script src="./viewer-counter.js?v=3"></script>
 
 <script>
 if ('serviceWorker' in navigator) {

@@ -1717,6 +1717,7 @@ function showAdVideo(done){
       audio.currentTime = 0;
       audio.muted = false;
       audio.volume = 0.85;
+      audio.loop = true;
       const started = audio.play();
       if (started && typeof started.catch === "function") {
         started.catch(error => console.warn("Cats bumper audio playback blocked:", error));
@@ -1727,10 +1728,11 @@ function showAdVideo(done){
       panel.classList.remove("on");
       document.body.classList.remove("video-break");
       audio.pause();
+      audio.loop = false;
       try { audio.currentTime = 0; } catch(e) {}
       adVideoTimer = null;
       done();
-    }, 5200);
+    }, 12000);
   }).catch(error => {
     console.warn("Cats still-image bumper could not be prepared:", error);
     panel.classList.remove("on");
@@ -1774,7 +1776,7 @@ function showAdSlate(done){
     document.body.classList.remove("slate-break");
     adSlateTimer = null;
     done();
-  }, 6600);
+  }, 12000);
 }
 
 function hideAdIntros(){

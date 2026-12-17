@@ -1287,6 +1287,11 @@ function el(tag, cls, text){
 }
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
 
+// YouTube-источники. Видео плей-листа разворачиваются в отдельные серии при запуске канала.
+const YOUTUBE_PLAYLISTS = {
+  "Простая жизнь": "PL7KKGvSGQVh4iN_-6CN8C81fZSfBSAKze"
+};
+
 // Готовим данные
 const eps = {};
 const problems = [];
@@ -1306,6 +1311,138 @@ let ptr = store.get("ptr", {});           // show -> индекс следующ
 let blockIdx = 0, queue = [], playToken = 0, errTimer = null, hideTimer = null, scheduleTimer = null;
 let currentItem = null, currentBlockDone = 0;
 let preparedFirstPlayer = null;
+
+let youtubeApiPromise = null;
+function ensureYouTubeIframeApi(){
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (youtubeApiPromise) return youtubeApiPromise;
+
+  youtubeApiPromise = new Promise((resolve, reject) => {
+    let settled = false;
+    const previousReady = window.onYouTubeIframeAPIReady;
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("YouTube IFrame API did not load in time."));
+    }, 25000);
+
+    window.onYouTubeIframeAPIReady = function(){
+      try { if (typeof previousReady === "function") previousReady(); } catch(e) {}
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(window.YT);
+    };
+
+    let script = document.querySelector('script[src*="youtube.com/iframe_api"]');
+    if (!script){
+      script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        reject(new Error("Could not load YouTube IFrame API."));
+      };
+      document.head.appendChild(script);
+    } else {
+      script.addEventListener("error", () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        reject(new Error("Could not load YouTube IFrame API."));
+      }, { once: true });
+    }
+  }).catch(error => {
+    youtubeApiPromise = null;
+    throw error;
+  });
+  return youtubeApiPromise;
+}
+
+function resolveYouTubePlaylistVideoIds(playlistId){
+  return ensureYouTubeIframeApi().then(YT => new Promise((resolve, reject) => {
+    const mount = document.createElement("div");
+    mount.style.cssText = "position:fixed;left:-10000px;top:0;width:480px;height:270px;opacity:.01;pointer-events:none;";
+    document.body.appendChild(mount);
+
+    let player = null, pollTimer = null, timeout = null, attempts = 0, settled = false;
+    const cleanup = () => {
+      if (pollTimer) clearInterval(pollTimer);
+      if (timeout) clearTimeout(timeout);
+      try { if (player && typeof player.destroy === "function") player.destroy(); } catch(e) {}
+      mount.remove();
+    };
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    };
+    const finish = ids => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(ids);
+    };
+    timeout = setTimeout(() => fail(new Error("YouTube playlist list could not be read.")), 20000);
+
+    const readIds = () => {
+      if (settled || !player) return;
+      let ids = [];
+      try { ids = player.getPlaylist() || []; } catch(e) {}
+      ids = ids.filter(id => typeof id === "string" && /^[A-Za-z0-9_-]{11}$/.test(id));
+      if (ids.length){ finish(ids); return; }
+      attempts++;
+      if (attempts >= 35) fail(new Error("YouTube returned an empty playlist."));
+    };
+
+    try {
+      player = new YT.Player(mount, {
+        width: "480",
+        height: "270",
+        playerVars: {
+          listType: "playlist",
+          list: playlistId,
+          autoplay: 0,
+          controls: 0,
+          enablejsapi: 1,
+          origin: location.origin,
+          playsinline: 1,
+          hl: "ru"
+        },
+        events: {
+          onReady: () => {
+            readIds();
+            pollTimer = setInterval(readIds, 500);
+          },
+          onError: event => fail(new Error("YouTube playlist error " + (event && event.data)))
+        }
+      });
+    } catch(error) {
+      fail(error);
+    }
+  }));
+}
+
+async function loadYouTubePlaylistSources(){
+  for (const [show, playlistId] of Object.entries(YOUTUBE_PLAYLISTS)){
+    const videoIds = await resolveYouTubePlaylistVideoIds(playlistId);
+    if (!videoIds.length) throw new Error("The YouTube playlist for «" + show + "» is empty.");
+    eps[show] = videoIds.map((videoId, index) => ({
+      v: { provider: "youtube", videoId },
+      title: "Серия " + (index + 1)
+    }));
+
+    // Old VK episode positions do not correspond to this much shorter translated playlist.
+    ptr[show] = 0;
+    store.set("ptr", ptr);
+    const checkpoint = store.get("playbackCheckpoint", null);
+    if (checkpoint && checkpoint.show === show) store.set("playbackCheckpoint", null);
+    console.info("Loaded YouTube playlist:", show, videoIds.length, "episodes");
+  }
+}
 
 function renderStartInfo(){
   const total = Object.values(eps).reduce((a, x) => a + x.length, 0);
@@ -1422,6 +1559,18 @@ function playNext(){
 
 function videoEmbedUrl(item, autoplay){
   const v = item.v;
+  if (v && v.provider === "youtube"){
+    const params = new URLSearchParams({
+      autoplay: autoplay ? "1" : "0",
+      enablejsapi: "1",
+      origin: location.origin,
+      playsinline: "1",
+      controls: "1",
+      rel: "0",
+      hl: "ru"
+    });
+    return `https://www.youtube.com/embed/${encodeURIComponent(v.videoId)}?${params.toString()}`;
+  }
   let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=${autoplay ? 1 : 0}&js_api=1`;
   if (v.hash) src += `&hash=${v.hash}`;
   return src;
@@ -1430,7 +1579,12 @@ function videoEmbedUrl(item, autoplay){
 // ================= устойчивый запуск видео =================
 const FAILS = { streak: 0 };   // сколько серий подряд не удалось запустить
 
-const vidKey = item => { const v = item && item.v; return v ? `${v.oid}_${v.id}` : ""; };
+const isYouTubeItem = item => !!(item && item.v && item.v.provider === "youtube" && item.v.videoId);
+const vidKey = item => {
+  const v = item && item.v;
+  if (!v) return "";
+  return v.provider === "youtube" ? `youtube_${v.videoId}` : `${v.oid}_${v.id}`;
+};
 function badList(){ const o = store.get("badVideos", {}); return o && typeof o === "object" ? o : {}; }
 function noteBad(item, why){
   const key = vidKey(item);
@@ -1470,6 +1624,111 @@ function makeFrame(item, autoplay){
   frame.allowFullscreen = true;
   frame.src = videoEmbedUrl(item, autoplay);
   return frame;
+}
+
+function createYouTubePlayerAdapter(frame, token){
+  const listeners = Object.create(null);
+  let player = null, timePoll = null, lastState = -1;
+
+  const emit = (name, value) => {
+    (listeners[name] || []).forEach(callback => {
+      try { callback(value); } catch(e) {}
+    });
+  };
+  const stateName = () => {
+    if (!player || !window.YT) return "uninited";
+    let state;
+    try { state = player.getPlayerState(); } catch(e) { return "uninited"; }
+    if (state === YT.PlayerState.PLAYING) return "playing";
+    if (state === YT.PlayerState.PAUSED) return "paused";
+    if (state === YT.PlayerState.ENDED) return "ended";
+    if (state === YT.PlayerState.BUFFERING) return "buffering";
+    if (state === YT.PlayerState.CUED) return "cued";
+    if (state === YT.PlayerState.UNSTARTED) return "unstarted";
+    return "uninited";
+  };
+  const stopTimePoll = () => {
+    if (timePoll) clearInterval(timePoll);
+    timePoll = null;
+  };
+
+  const adapter = {
+    on(name, callback){
+      if (!listeners[name]) listeners[name] = [];
+      listeners[name].push(callback);
+    },
+    play(){ try { if (player) player.playVideo(); } catch(e) {} },
+    pause(){ try { if (player) player.pauseVideo(); } catch(e) {} },
+    getState: stateName,
+    getCurrentTime(){
+      try { return player ? player.getCurrentTime() : 0; } catch(e) { return 0; }
+    },
+    getDuration(){
+      try { return player ? player.getDuration() : 0; } catch(e) { return 0; }
+    },
+    setVolume(value){
+      try { if (player) player.setVolume(Math.max(0, Math.min(100, Math.round(Number(value) * 100)))); } catch(e) {}
+    },
+    unmute(){ try { if (player) player.unMute(); } catch(e) {} },
+    mute(){ try { if (player) player.mute(); } catch(e) {} },
+    isMuted(){
+      try { return player ? player.isMuted() : false; } catch(e) { return false; }
+    },
+    seek(seconds){
+      try { if (player && Number.isFinite(Number(seconds))) player.seekTo(Number(seconds), true); } catch(e) {}
+    }
+  };
+
+  ensureYouTubeIframeApi().then(YTApi => {
+    if (token !== playToken || !frame.isConnected) return;
+    try {
+      new YTApi.Player(frame, {
+        events: {
+          onReady(event){
+            if (token !== playToken) return;
+            player = event.target;
+            emit("inited");
+            try { player.playVideo(); } catch(e) {}
+          },
+          onStateChange(event){
+            if (token !== playToken) return;
+            const state = event.data;
+            const previous = lastState;
+            lastState = state;
+            if (state === YTApi.PlayerState.PLAYING){
+              emit(previous === YTApi.PlayerState.PAUSED ? "resumed" : "started");
+              if (!timePoll){
+                timePoll = setInterval(() => {
+                  if (token !== playToken || !player){
+                    stopTimePoll();
+                    return;
+                  }
+                  if (stateName() === "playing"){
+                    emit("timeupdate", { time: adapter.getCurrentTime(), duration: adapter.getDuration() });
+                  }
+                }, 500);
+              }
+            } else {
+              stopTimePoll();
+              if (state === YTApi.PlayerState.PAUSED) emit("paused");
+              if (state === YTApi.PlayerState.ENDED) emit("ended");
+            }
+          },
+          onError(event){
+            stopTimePoll();
+            emit("error", event);
+          },
+          onAutoplayBlocked(){
+            if (token === playToken) showTapHint("▶ YouTube заблокировал автозапуск. Нажмите на видео, чтобы продолжить.");
+          }
+        }
+      });
+    } catch(error) {
+      emit("error", error);
+    }
+  }).catch(error => emit("error", error));
+
+  return adapter;
 }
 
 // Следим за запуском ролика. Если браузер не дал стартовать — повторяем play(),
@@ -1555,8 +1814,9 @@ function episodeDead(item, why, token){
   if (FAILS.streak < PLAYBACK.maxFailStreak) noteBad(item, why);
   const stuck = FAILS.streak >= PLAYBACK.maxFailStreak;
   $("nowTitle").textContent = item.show;
+  const providerName = isYouTubeItem(item) ? "YouTube" : "ВК";
   $("nowSub").textContent = stuck
-    ? "Видео ВК не загружаются несколько раз подряд. Повторю через минуту…"
+    ? `Видео ${providerName} не загружаются несколько раз подряд. Повторю через минуту…`
     : `Серия ${item.num} не загрузилась (${why}). Перехожу к следующей…`;
   $("nextInfo").textContent = "";
   clearTimeout(hideTimer);
@@ -1577,6 +1837,7 @@ function preloadNextEpisode(){
   try { plan = planNextEpisode(); } catch(e) {}
   if (!plan || !plan.item || isKnownBad(plan.item)) return;
   const item = plan.item;
+  if (isYouTubeItem(item)) return;
   const frame = makeFrame(item, false);
   frame.addEventListener("load", () => {
     if (!frame.isConnected) return;
@@ -1614,6 +1875,11 @@ function prepareFirstPlayer(){
   if (!queue.length && !startBlock(blockIdx)) return;
   const item = queue[0];
   if (!item) return;
+  if (isYouTubeItem(item)){
+    const readyButton = $("go");
+    if (readyButton){ readyButton.disabled = false; readyButton.textContent = "▶ Включить эфир"; }
+    return;
+  }
   const button = $("go");
   if (button){
     button.disabled = true;
@@ -1679,20 +1945,31 @@ function startNext(userGesture = false){
   const stage = $("stage");
   const frame = prepared ? prepared.frame : document.createElement("iframe");
   if (!prepared){
-    frame.referrerPolicy = "no-referrer";
+    const isYouTube = isYouTubeItem(item);
+    frame.referrerPolicy = isYouTube ? "strict-origin-when-cross-origin" : "no-referrer";
     frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock";
     frame.allowFullscreen = true;
-    let frameLoaded = false;
-    frame.addEventListener("load", () => {
-      frameLoaded = true;
-      if (token !== playToken) return;
-      try { setupEpisodePlayer(VK.VideoPlayer(frame)); }
-      catch(error){ episodeDead(item, "плеер ВК не инициализировался", token); }
-    }, { once: true });
-    errTimer = setTimeout(() => { if (!frameLoaded) episodeDead(item, "страница плеера не загрузилась", token); }, PLAYBACK.deadAfterMs + 8000);
-    frame.src = videoEmbedUrl(item, true);
-    stage.innerHTML = "";
-    stage.appendChild(frame);
+    if (isYouTube){
+      errTimer = setTimeout(() => {
+        if (token === playToken) episodeDead(item, "плеер YouTube не инициализировался", token);
+      }, PLAYBACK.deadAfterMs + 8000);
+      frame.src = videoEmbedUrl(item, true);
+      stage.innerHTML = "";
+      stage.appendChild(frame);
+      setupEpisodePlayer(createYouTubePlayerAdapter(frame, token));
+    } else {
+      let frameLoaded = false;
+      frame.addEventListener("load", () => {
+        frameLoaded = true;
+        if (token !== playToken) return;
+        try { setupEpisodePlayer(VK.VideoPlayer(frame)); }
+        catch(error){ episodeDead(item, "плеер ВК не инициализировался", token); }
+      }, { once: true });
+      errTimer = setTimeout(() => { if (!frameLoaded) episodeDead(item, "страница плеера ВК не загрузилась", token); }, PLAYBACK.deadAfterMs + 8000);
+      frame.src = videoEmbedUrl(item, true);
+      stage.innerHTML = "";
+      stage.appendChild(frame);
+    }
   } else {
     setupEpisodePlayer(prepared.player);
     kickPlay(prepared.player);       // и по клику, и после перебивки: повторы делает guardStart
@@ -1748,7 +2025,10 @@ function startNext(userGesture = false){
     p.on("error", () => { clearEndMonitor(); if (guard) guard.stop(); episodeDead(item, "ошибка плеера", token); });
     guard = guardStart(p, token, {
       whenStarted: () => { clearTimeout(errTimer); noteGood(item); },
-      onDead: why => { clearEndMonitor(); episodeDead(item, why, token); }
+      onDead: why => {
+        clearEndMonitor();
+        episodeDead(item, isYouTubeItem(item) ? why.replace("ВК", "YouTube") : why, token);
+      }
     });
   }
 
@@ -2419,7 +2699,24 @@ $("go").addEventListener("click", () => {
 initBrand();
 renderStartInfo();
 updateGuide();
-prepareFirstPlayer();
+
+const startButton = $("go");
+if (startButton){
+  startButton.disabled = true;
+  startButton.textContent = "Подключаем плей-лист…";
+}
+loadYouTubePlaylistSources().catch(error => {
+  console.warn("YouTube playlist source could not be loaded; keeping the existing VK source:", error);
+  problems.push("«Простая жизнь»: не удалось подключить перевод из YouTube; временно оставлен прежний источник ВК.");
+}).finally(() => {
+  renderStartInfo();
+  updateGuide();
+  if (startButton){
+    startButton.disabled = false;
+    startButton.textContent = "▶ Включить эфир";
+  }
+  prepareFirstPlayer();
+});
 </script>
 
 <script>

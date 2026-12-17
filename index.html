@@ -810,12 +810,12 @@ const WEEKLY_TIMES = [
 
 const DAILY_ROTATION_SHOWS = [
   "Царь горы",
+  "Царь горы", // второй ежедневный показ вместо «Времени приключений»
   "Клиника",
   "Барашек Шон",
   "Котопес",
   "Робоцып",
   "Книжный магазин Блэка",
-  "Время приключений",
   "Конь БоДжек",
   "Дарья",
   "Футурама",
@@ -838,11 +838,28 @@ const DAILY_ROTATION_SHOWS = [
   "Доктор Кто: Новогодний спецвыпуск"
 ];
 
-function makeWeeklyDay({ morning, kids, reality, offset }) {
-  const remainingShows = DAILY_ROTATION_SHOWS.filter(show => show !== morning);
+// В 21:00 — вечерний блок взрослой анимации.
+// Adult Swim: Робоцып, Космический призрак, Команда Фастфуд, Рик и Морти.
+// «Южный парк» добавлен в ту же ротацию как близкий по формату вечерний мультсериал.
+function makeWeeklyDay({ morning, kids, reality, primeTime, offset }) {
+  const remainingShows = [...DAILY_ROTATION_SHOWS];
+  const removeOne = title => {
+    const index = remainingShows.indexOf(title);
+    if (index === -1) throw new Error(`Не найден слот для исключения из ротации: ${title}`);
+    remainingShows.splice(index, 1);
+  };
+
+  // Убираем ровно по одному экземпляру утреннего и вечернего сериалов.
+  // Два экземпляра «Царя горы» в общей ротации сохраняются по одному на день.
+  removeOne(morning);
+  removeOne(primeTime);
+
+  if (remainingShows.length !== WEEKLY_TIMES.length - 4) {
+    throw new Error("Количество сериалов не совпадает с количеством свободных слотов сетки.");
+  }
+
   const shift = ((offset % remainingShows.length) + remainingShows.length) % remainingShows.length;
   const rotatedShows = remainingShows.slice(shift).concat(remainingShows.slice(0, shift));
-  
   let showIndex = 0;
 
   return WEEKLY_TIMES.map(time => {
@@ -850,6 +867,7 @@ function makeWeeklyDay({ morning, kids, reality, offset }) {
     if (time === "09:00") show = morning;
     else if (time === "16:30") show = kids;
     else if (time === "18:45") show = reality;
+    else if (time === "21:00") show = primeTime;
     else show = rotatedShows[showIndex++];
 
     return { time, show, count: show === "Весёлые мелодии" ? 3 : 2 };
@@ -861,42 +879,49 @@ const WEEKLY_GRIDS = {
     morning: "Царь горы",
     kids: "Детки из класса 402",
     reality: "Нейтан спешит на выручку",
+    primeTime: "Южный парк",
     offset: 0
   }),
   tuesday: makeWeeklyDay({
     morning: "Утиные истории",
     kids: "Что с Энди",
     reality: "Простая жизнь",
+    primeTime: "Робоцып",
     offset: 4
   }),
   wednesday: makeWeeklyDay({
     morning: "Дятел Вуди",
     kids: "Жизнь с Луи",
     reality: "Осборны",
+    primeTime: "Космический призрак",
     offset: 8
   }),
   thursday: makeWeeklyDay({
     morning: "Барашек Шон",
     kids: "Детки из класса 402",
     reality: "Нейтан спешит на выручку",
+    primeTime: "Команда Фастфуд",
     offset: 12
   }),
   friday: makeWeeklyDay({
     morning: "Котопес",
     kids: "Что с Энди",
     reality: "Простая жизнь",
+    primeTime: "Рик и Морти",
     offset: 16
   }),
   saturday: makeWeeklyDay({
-    morning: "Время приключений",
+    morning: "Царь горы",
     kids: "Жизнь с Луи",
     reality: "Осборны",
+    primeTime: "Южный парк",
     offset: 20
   }),
   sunday: makeWeeklyDay({
     morning: "Крутые бобры",
     kids: "Детки из класса 402",
     reality: "Нейтан спешит на выручку",
+    primeTime: "Робоцып",
     offset: 24
   })
 };;

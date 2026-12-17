@@ -5,13 +5,25 @@
   const number = document.getElementById("viewerCountNumber");
   if (!badge || !number) return;
 
+  let firstCountReceived = false;
+  let connectionTimer = null;
+
+  function errorDetails(error) {
+    if (!error) return "Неизвестная ошибка";
+    const code = error.code ? String(error.code) : "";
+    const message = error.message ? String(error.message) : String(error);
+    return [code, message].filter(Boolean).join(": ").slice(0, 240);
+  }
+
   function showUnavailable(error) {
     badge.classList.remove("ready");
     badge.classList.add("error");
     number.textContent = "—";
-    badge.title = "Счётчик временно недоступен";
+    const details = errorDetails(error);
+    badge.title = "Счётчик не подключился. " + details;
     if (error) console.warn("Julechkin-TV viewer counter:", error);
   }
+
 
   if (!window.firebase || !window.firebase.auth || !window.firebase.database) {
     showUnavailable(new Error("Firebase SDK не загрузился."));
@@ -44,6 +56,11 @@
       countListenerStarted = true;
 
       presenceRef.on("value", function(snapshot) {
+        firstCountReceived = true;
+        if (connectionTimer) {
+          clearTimeout(connectionTimer);
+          connectionTimer = null;
+        }
         let total = 0;
         snapshot.forEach(function(userSnapshot) {
           total += userSnapshot.numChildren();
@@ -56,6 +73,12 @@
         countListenerStarted = false;
         showUnavailable(error);
       });
+
+      connectionTimer = setTimeout(function() {
+        if (!firstCountReceived) {
+          showUnavailable(new Error("База данных не ответила за 15 секунд. Проверьте подключение и правила Realtime Database."));
+        }
+      }, 15000);
     }
 
     function startPresence(user) {
@@ -75,6 +98,7 @@
       }, showUnavailable);
     }
 
+    badge.title = "Подключаемся к Firebase…";
     auth.onAuthStateChanged(function(user) {
       if (user) {
         signInPending = false;

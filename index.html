@@ -1511,6 +1511,60 @@ function forceFullVolume(player){
   } catch(e) {}
 }
 
+// Сезонная ротация: с 20 декабря по 7 января (по времени Минска)
+// праздничные серии получают приоритет, но не вытесняют обычные эпизоды.
+const HOLIDAY_TITLE_RE = /(рождеств|новогод|сочельник|christmas|xmas|santa|father\s+christmas|no[eë]l|holiday\s*(?:special|episode)|merry\s+christmas|new\s*year)/i;
+let holidayRotation = null;
+
+function holidayPeriodInfo(){
+  const day = nowIn("Europe/Minsk").day;
+  const monthDay = day.slice(5);
+  if (!(monthDay >= "12-20" || monthDay <= "01-07")) return null;
+  const year = Number(day.slice(0, 4));
+  const startYear = monthDay >= "12-20" ? year : year - 1;
+  return { key: `${startYear}-12-20_${startYear + 1}-01-07` };
+}
+
+function refreshHolidayRotation(){
+  const period = holidayPeriodInfo();
+  if (!period){ holidayRotation = null; return null; }
+  if (!holidayRotation || holidayRotation.period !== period.key){
+    const saved = store.get("holidayRotation", null);
+    holidayRotation = saved && saved.period === period.key ? saved : {
+      period: period.key,
+      episodeCursor: {},
+      moviesPlayed: []
+    };
+    if (!holidayRotation.episodeCursor || typeof holidayRotation.episodeCursor !== "object") holidayRotation.episodeCursor = {};
+    if (!Array.isArray(holidayRotation.moviesPlayed)) holidayRotation.moviesPlayed = [];
+    store.set("holidayRotation", holidayRotation);
+  }
+  return holidayRotation;
+}
+
+function isHolidayEpisode(episode, show){
+  const title = episode && (episode.title || episode.name || "");
+  return !!(episode && episode.holiday) || HOLIDAY_TITLE_RE.test(String(title)) || HOLIDAY_TITLE_RE.test(String(show || ""));
+}
+
+function holidayEpisodeIndices(show, list){
+  const indices = [];
+  list.forEach((episode, index) => {
+    if (isHolidayEpisode(episode, show)) indices.push(index);
+  });
+  return indices;
+}
+
+function advanceHolidaySpecialCursor(item){
+  if (!item || !item.holidaySpecial || !Number.isInteger(item.holidaySpecialOrdinal)) return;
+  const state = refreshHolidayRotation();
+  if (!state) return;
+  const specials = holidayEpisodeIndices(item.show, eps[item.show] || []);
+  if (!specials.length) return;
+  state.episodeCursor[item.show] = (item.holidaySpecialOrdinal + 1) % specials.length;
+  store.set("holidayRotation", state);
+}
+
 // Собирает очередь серий блока, ничего не меняя в состоянии эфира.
 function buildBlock(i){
   // ищем ближайший блок, у которого есть серии
@@ -1520,11 +1574,72 @@ function buildBlock(i){
     if (!hasEpisodes(b)) continue;
     const q = [];
     const list = eps[b.show];
-    let p = ptr[b.show] || 0;
+    const state = refreshHolidayRotation();
+    const specialIndices = state ? holidayEpisodeIndices(b.show, list) : [];
+    let p = (ptr[b.show] || 0) % list.length;
+    let usedHolidaySlot = false;
+
+    const makeItem = (episodeIndex, pointerAfter, holidaySpecial = false, holidayInserted = false, holidaySpecialOrdinal = -1) => {
+      const episode = list[episodeIndex];
+      return {
+        show: b.show,
+        num: episodeIndex + 1,
+        total: list.length,
+        v: episode.v || episode,
+        start: episode.start,
+        end: episode.end,
+        chapterTitle: episode.title,
+        pointerAfter,
+        holidaySpecial,
+        holidayInserted,
+        holidaySpecialOrdinal
+      };
+    };
+
     for (let n = 0; n < b.count; n++){
-      const episode = list[p % list.length];
-      q.push({ show: b.show, num: (p % list.length) + 1, total: list.length, v: episode.v || episode, start: episode.start, end: episode.end, chapterTitle: episode.title });
-      p++;
+      let episodeIndex = p;
+      let holidaySpecial = false;
+      let holidayInserted = false;
+      let holidaySpecialOrdinal = -1;
+
+      if (state && !usedHolidaySlot && specialIndices.length){
+        const currentOrdinal = specialIndices.indexOf(p);
+        if (currentOrdinal !== -1){
+          // Праздничная серия уже подошла по обычной очереди — ставим её без перестановки.
+          holidaySpecial = true;
+          holidaySpecialOrdinal = currentOrdinal;
+          usedHolidaySlot = true;
+        } else {
+          // Иначе вставляем следующую праздничную серию перед обычной,
+          // не сдвигая указатель обычной ротации.
+          const savedCursor = Number(state.episodeCursor[b.show]) || 0;
+          const cursor = ((savedCursor % specialIndices.length) + specialIndices.length) % specialIndices.length;
+          for (let offset = 0; offset < specialIndices.length; offset++){
+            const ordinal = (cursor + offset) % specialIndices.length;
+            const candidateIndex = specialIndices[ordinal];
+            if (candidateIndex === p){
+              episodeIndex = candidateIndex;
+              holidaySpecial = true;
+              holidaySpecialOrdinal = ordinal;
+              usedHolidaySlot = true;
+              break;
+            }
+            const candidateItem = makeItem(candidateIndex, p, true, true, ordinal);
+            if (!isKnownBad(candidateItem)){
+              episodeIndex = candidateIndex;
+              holidaySpecial = true;
+              holidayInserted = true;
+              holidaySpecialOrdinal = ordinal;
+              usedHolidaySlot = true;
+              break;
+            }
+          }
+        }
+      }
+
+      const pointerAfter = holidayInserted ? p : (p + 1) % list.length;
+      q.push(makeItem(episodeIndex, pointerAfter, holidaySpecial, holidayInserted, holidaySpecialOrdinal));
+      if (!holidayInserted) p = (p + 1) % list.length;
     }
     return { idx, queue: q };
   }
@@ -1880,7 +1995,8 @@ function takeNextPlayable(){
     }
     const it = queue.shift();
     if (!isKnownBad(it)) return it;
-    ptr[it.show] = it.num % it.total;       // известную «битую» серию пропускаем молча
+    ptr[it.show] = Number.isInteger(it.pointerAfter) ? it.pointerAfter : it.num % it.total;
+    advanceHolidaySpecialCursor(it);        // известную «битую» праздничную серию тоже пропускаем
     store.set("ptr", ptr);
   }
   return null;
@@ -1958,7 +2074,10 @@ function startNext(userGesture = false){
   const item = takeNextPlayable();
   if (!item) return;
   currentItem = item;
-  ptr[item.show] = (item.num - 1) % item.total;
+  // Если праздничный выпуск вставлен вне обычного порядка, сохраняем
+  // указатель на следующую обычную серию, чтобы не пропустить её после спецвыпуска.
+  if (!item.holidayInserted) ptr[item.show] = (item.num - 1) % item.total;
+  else if (Number.isInteger(item.pointerAfter)) ptr[item.show] = item.pointerAfter;
   store.set("ptr", ptr);
   const savedCheckpoint = store.get("playbackCheckpoint", null);
   if (savedCheckpoint && savedCheckpoint.show === item.show &&
@@ -2125,7 +2244,10 @@ function nextAd(){
 
 function markCurrentEpisodeComplete(){
   if (!currentItem) return;
-  ptr[currentItem.show] = currentItem.num % currentItem.total;
+  ptr[currentItem.show] = Number.isInteger(currentItem.pointerAfter)
+    ? currentItem.pointerAfter
+    : currentItem.num % currentItem.total;
+  advanceHolidaySpecialCursor(currentItem);
   store.set("ptr", ptr);
   store.set("playbackCheckpoint", null);
   currentItem = null;
@@ -2499,9 +2621,39 @@ function playMovie(){
   })).filter(item => item.v);
   if (!list.length) return false;
   store.set("movieDay", movieWindowDay(nowIn(MOVIES.timezone)));
-  const i = (ptr["__movie"] || 0) % list.length;
-  ptr["__movie"] = (i + 1) % list.length;
-  store.set("ptr", ptr);
+
+  const state = refreshHolidayRotation();
+  const holidayMovieIndices = state
+    ? list.map((movie, index) => HOLIDAY_TITLE_RE.test(movie.title) ? index : -1).filter(index => index >= 0)
+    : [];
+  const playedHolidayMovies = new Set(state ? state.moviesPlayed : []);
+  const normalIndex = (ptr["__movie"] || 0) % list.length;
+  let i = normalIndex;
+
+  // Каждый известный праздничный фильм получает отдельный показ за сезон.
+  // После него обычная очередь фильмов продолжится с прежнего места.
+  const nextHolidayMovie = holidayMovieIndices.find(index => !playedHolidayMovies.has(index));
+  if (nextHolidayMovie !== undefined){
+    i = nextHolidayMovie;
+    playedHolidayMovies.add(i);
+    state.moviesPlayed = Array.from(playedHolidayMovies);
+    store.set("holidayRotation", state);
+    if (i === normalIndex){
+      ptr["__movie"] = (i + 1) % list.length;
+      store.set("ptr", ptr);
+    }
+  } else {
+    // Не показываем праздничный фильм второй раз в обычной очереди до конца сезона.
+    for (let offset = 0; offset < list.length; offset++){
+      const candidate = (normalIndex + offset) % list.length;
+      if (!holidayMovieIndices.includes(candidate) || !playedHolidayMovies.has(candidate)){
+        i = candidate;
+        break;
+      }
+    }
+    ptr["__movie"] = (i + 1) % list.length;
+    store.set("ptr", ptr);
+  }
 
   clearTimeout(errTimer);
   const token = ++playToken;

@@ -1343,6 +1343,12 @@ const YOUTUBE_PLAYLISTS = {
   "Простая жизнь": "PL7KKGvSGQVh4iN_-6CN8C81fZSfBSAKze"
 };
 
+// Запасные серии с YouTube: играют ТОЛЬКО если серия из ВК не открылась (номера серий не совпадают — это просто резерв).
+const YOUTUBE_BACKUP = {
+  "Жизнь с Луи": "PLB1GFJEy3aRxtYpjkor5dmlE-Dm2Aaf_4"
+};
+const backupEps = {};     // show -> [{ provider:"youtube", videoId }]
+
 // Готовим данные
 const eps = {};
 const problems = [];
@@ -1497,6 +1503,27 @@ async function loadYouTubePlaylistSources(){
     }
     console.info("Loaded YouTube playlist:", show, videoIds.length, "episodes");
   }
+}
+
+// Запасные плейлисты грузим в фоне, после старта: они не должны задерживать эфир.
+async function loadYouTubeBackups(){
+  for (const [show, playlistId] of Object.entries(YOUTUBE_BACKUP)){
+    try{
+      const ids = await resolveYouTubePlaylistVideoIds(playlistId);
+      if (ids.length) backupEps[show] = ids;
+    }catch(e){ console.warn("Запасной плейлист не загрузился:", show, e); }
+  }
+}
+// Запасная серия на замену серии из ВК (если запасной плейлист есть и сам ролик — не запасной).
+function backupFor(item){
+  const ids = backupEps[item && item.show];
+  if (!ids || !ids.length || isYouTubeItem(item) || item.isBackup) return null;
+  const key = "__bk:" + item.show;
+  const i = (ptr[key] || 0) % ids.length;
+  ptr[key] = (i + 1) % ids.length;
+  store.set("ptr", ptr);
+  return Object.assign({}, item, { v: { provider: "youtube", videoId: ids[i] }, isBackup: true,
+    start: undefined, end: undefined, resumeAt: undefined, title: "Запасная серия" });
 }
 
 function renderStartInfo(){
@@ -1986,6 +2013,12 @@ function episodeDead(item, why, token){
   clearTimeout(hideTimer);
   $("bar").classList.add("show");
   updateGuide();
+  const alt = !stuck ? backupFor(item) : null;
+  if (alt){
+    $("nowSub").textContent = `Серия ${item.num} не загрузилась (${why}). Включаю запасную серию из YouTube…`;
+    errTimer = setTimeout(() => { if (token === playToken){ queue.unshift(alt); playNext(); } }, 3000);
+    return;
+  }
   errTimer = setTimeout(() => {
     if (token !== playToken) return;
     if (stuck){ queue.unshift(item); }       // ВК недоступен — пробуем ту же серию ещё раз, ничего не теряем
@@ -2027,6 +2060,8 @@ function takeNextPlayable(){
     }
     const it = queue.shift();
     if (!isKnownBad(it)) return it;
+    const alt = backupFor(it);
+    if (alt) return alt;                    // известная «битая» серия ВК → запасная с YouTube
     ptr[it.show] = Number.isInteger(it.pointerAfter) ? it.pointerAfter : it.num % it.total;
     advanceHolidaySpecialCursor(it);        // известную «битую» праздничную серию тоже пропускаем
     store.set("ptr", ptr);
@@ -2960,6 +2995,7 @@ loadYouTubePlaylistSources().catch(error => {
     startButton.textContent = "▶ Включить эфир";
   }
   prepareFirstPlayer();
+  setTimeout(() => { loadYouTubeBackups(); }, 3000);
 });
 </script>
 
@@ -2969,7 +3005,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=28', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=29', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

@@ -2247,6 +2247,17 @@ function startNext(userGesture = false){
           store.set("playbackCheckpoint", { show:item.show, num:item.num, time:current });
           lastCheckpointTime = current;
         }
+        // На iPhone страница засыпает и серия может не «доиграть» до конца. Поэтому серия засчитывается как просмотренная после 80%.
+        if (!item.counted){
+          const segFrom = Number.isFinite(item.start) ? item.start : 0;
+          const segTo = Number.isFinite(item.end) ? item.end : duration;
+          if (Number.isFinite(segTo) && segTo - segFrom > 60 && (current - segFrom) / (segTo - segFrom) >= 0.8){
+            item.counted = true;
+            ptr[item.show] = Number.isInteger(item.pointerAfter) ? item.pointerAfter : item.num % item.total;
+            advanceHolidaySpecialCursor(item);
+            store.set("ptr", ptr);
+          }
+        }
         if (Number.isFinite(item.end) && current >= item.end - 0.75){ finishEpisode(); return; }
         if (!Number.isFinite(item.end) && Number.isFinite(duration) && duration > 2 && current >= duration - 0.75){ finishEpisode(); return; }
         if (lastTime > 10 && current < 2 && lastTime - current > 5){ finishEpisode(); return; }
@@ -2338,6 +2349,11 @@ function nextAd(){
 
 function markCurrentEpisodeComplete(){
   if (!currentItem) return;
+  if (currentItem.counted){      // уже засчитана по 80% просмотра — повторно не двигаем
+    store.set("playbackCheckpoint", null);
+    currentItem = null;
+    return;
+  }
   ptr[currentItem.show] = Number.isInteger(currentItem.pointerAfter)
     ? currentItem.pointerAfter
     : currentItem.num % currentItem.total;
@@ -3032,7 +3048,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=32', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=33', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

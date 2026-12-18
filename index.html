@@ -853,7 +853,7 @@ SHOWS["Время приключений"].push(
 // 09:00 — отдельная утренняя ротация; 16:30 — один сериал из детской тройки;
 // 18:45 — ровно одно реалити-шоу за день (вечерний прайм-тайм).
 const WEEKLY_TIMES = [
-  "00:00","00:45","01:30","02:15","03:00","03:45","04:30","05:15","06:00",
+  "00:00","00:45","01:30","02:15","03:00","03:45","04:30","05:15","06:00","07:30",
   "09:00","10:30","11:15","12:00","12:45","13:30","14:00","14:15","15:00",
   "15:45","16:30","17:15","18:00","18:45","19:30","20:15","21:00","21:45",
   "22:30","23:15"
@@ -863,6 +863,7 @@ const DAILY_ROTATION_SHOWS = [
   "Царь горы",
   "Клиника",
   "Барашек Шон",
+  "Губка Боб",
   "Котопес",
   "Робоцып",
   "Книжный магазин Блэка",
@@ -1338,9 +1339,13 @@ function el(tag, cls, text){
 }
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
 
+// Плейлист «Губка Боб»: видео списка разворачиваются в отдельные серии при запуске канала.
+SHOWS["Губка Боб"] = [];
+
 // YouTube-источники. Видео плей-листа разворачиваются в отдельные серии при запуске канала.
 const YOUTUBE_PLAYLISTS = {
-  "Простая жизнь": "PL7KKGvSGQVh4iN_-6CN8C81fZSfBSAKze"
+  "Простая жизнь": "PL7KKGvSGQVh4iN_-6CN8C81fZSfBSAKze",
+  "Губка Боб": "PLsXpksSi3U4mnmslUWQlznE0qmUn8h799"
 };
 
 // Запасные серии с YouTube: играют ТОЛЬКО если серия из ВК не открылась (номера серий не совпадают — это просто резерв).
@@ -1486,23 +1491,28 @@ function resolveYouTubePlaylistVideoIds(playlistId){
 
 async function loadYouTubePlaylistSources(){
   for (const [show, playlistId] of Object.entries(YOUTUBE_PLAYLISTS)){
-    const videoIds = await resolveYouTubePlaylistVideoIds(playlistId);
-    if (!videoIds.length) throw new Error("The YouTube playlist for «" + show + "» is empty.");
-    eps[show] = videoIds.map((videoId, index) => ({
-      v: { provider: "youtube", videoId },
-      title: "Серия " + (index + 1)
-    }));
+    try{
+      const videoIds = await resolveYouTubePlaylistVideoIds(playlistId);
+      if (!videoIds.length) throw new Error("The YouTube playlist is empty.");
+      eps[show] = videoIds.map((videoId, index) => ({
+        v: { provider: "youtube", videoId },
+        title: "Серия " + (index + 1)
+      }));
 
-    // Reset the old VK episode index only once for this YouTube source; keep progress on later launches.
-    const migrationKey = `sourceMigration:${show}:${playlistId}`;
-    if (!store.get(migrationKey, false)){
-      ptr[show] = 0;
-      store.set("ptr", ptr);
-      const checkpoint = store.get("playbackCheckpoint", null);
-      if (checkpoint && checkpoint.show === show) store.set("playbackCheckpoint", null);
-      store.set(migrationKey, true);
+      // Reset the old VK episode index only once for this YouTube source; keep progress on later launches.
+      const migrationKey = `sourceMigration:${show}:${playlistId}`;
+      if (!store.get(migrationKey, false)){
+        ptr[show] = 0;
+        store.set("ptr", ptr);
+        const checkpoint = store.get("playbackCheckpoint", null);
+        if (checkpoint && checkpoint.show === show) store.set("playbackCheckpoint", null);
+        store.set(migrationKey, true);
+      }
+      console.info("Loaded YouTube playlist:", show, videoIds.length, "episodes");
+    }catch(error){
+      console.warn("YouTube playlist source could not be loaded:", show, error);
+      problems.push(`«${show}»: не удалось подключить плей-лист YouTube; передачи временно пропускаются.`);
     }
-    console.info("Loaded YouTube playlist:", show, videoIds.length, "episodes");
   }
 }
 
@@ -2986,8 +2996,8 @@ if (startButton){
   startButton.textContent = "Подключаем плей-лист…";
 }
 loadYouTubePlaylistSources().catch(error => {
-  console.warn("YouTube playlist source could not be loaded; keeping the existing VK source:", error);
-  problems.push("«Простая жизнь»: не удалось подключить перевод из YouTube; временно оставлен прежний источник ВК.");
+  console.warn("Unexpected error while loading YouTube playlists:", error);
+  problems.push("Не удалось завершить подключение YouTube-плейлистов; проверь подключение и перезагрузи страницу.");
 }).finally(() => {
   renderStartInfo();
   updateGuide();

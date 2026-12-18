@@ -850,7 +850,7 @@ SHOWS["Время приключений"].push(
 //    Дальше блоки идут по кругу, друг за другом, без пауз.
 // Недельная сетка вещания. Время указано по Минску (Europe/Minsk).
 // Понедельник/четверг, вторник/пятница, среда/суббота и отдельное воскресенье.
-// Семь самостоятельных сеток. Время — ориентир по Минску (Europe/Minsk).
+// Четыре сетки: пн = чт, вт = пт, ср = сб, вс — отдельная. Время — ориентир по Минску (Europe/Minsk).
 // 09:00 — отдельная утренняя ротация; 16:30 — один сериал из детской тройки;
 // 18:45 — ровно одно реалити-шоу за день (вечерний прайм-тайм).
 const WEEKLY_TIMES = [
@@ -894,6 +894,36 @@ const DAILY_ROTATION_SHOWS = [
 // В 21:00 — вечерний блок взрослой анимации.
 // Adult Swim: Робоцып, Космический призрак, Команда Фастфуд, Рик и Морти.
 // «Южный парк» добавлен в ту же ротацию как близкий по формату вечерний мультсериал.
+// Порядок передач внутри дня: у каждой сетки свой, фиксированный (одинаковый при каждой загрузке).
+// Правила: не больше двух подряд из одной «группы», и пары «передача → следующая» не повторяют другие сетки.
+const SHOW_GROUP = {
+  adult: ["Южный парк","Робоцып","Рик и Морти","Футурама","Доктор Кац","Бивис и Баттхед","Космический призрак","Команда Фастфуд","Эон Флакс","Царь горы","Конь БоДжек","Дарья"],
+  live: ["Клиника","Книжный магазин Блэка","Байки из склепа","Доктор Кто","Доктор Кто: Новогодний спецвыпуск","Зена — королева воинов"]
+};
+const groupOf = t => SHOW_GROUP.adult.includes(t) ? "adult" : SHOW_GROUP.live.includes(t) ? "live" : "kids";
+const USED_PAIRS = new Set();
+const SLOT_USAGE = {};
+function seededRandom(seed){
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function shuffledOrder(list, seed){
+  let best = null, bestScore = Infinity;
+  for (let attempt = 0; attempt < 600; attempt++){
+    const rnd = seededRandom(seed + attempt * 101);
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    let score = 0;
+    for (let i = 0; i < arr.length; i++){
+      if (i >= 2 && groupOf(arr[i]) === groupOf(arr[i - 1]) && groupOf(arr[i]) === groupOf(arr[i - 2])) score += 5;
+      if (i < arr.length - 1 && USED_PAIRS.has(arr[i] + ">" + arr[i + 1])) score += 3;
+      if ((SLOT_USAGE[arr[i]] || []).some(p => Math.abs(p - i) < 2)) score += 1;
+    }
+    if (score < bestScore){ best = arr; bestScore = score; if (score === 0) break; }
+  }
+  return best;
+}
+
 function makeWeeklyDay({ morning, kids, reality, primeTime, offset }) {
   const remainingShows = [...DAILY_ROTATION_SHOWS];
   const removeOne = title => {
@@ -911,8 +941,9 @@ function makeWeeklyDay({ morning, kids, reality, primeTime, offset }) {
     throw new Error("Количество сериалов не совпадает с количеством свободных слотов сетки.");
   }
 
-  const shift = ((offset % remainingShows.length) + remainingShows.length) % remainingShows.length;
-  const rotatedShows = remainingShows.slice(shift).concat(remainingShows.slice(0, shift));
+  const rotatedShows = shuffledOrder(remainingShows, 1000 + offset * 7919);
+  rotatedShows.forEach((title, i) => { (SLOT_USAGE[title] = SLOT_USAGE[title] || []).push(i); });
+  for (let i = 0; i < rotatedShows.length - 1; i++) USED_PAIRS.add(rotatedShows[i] + ">" + rotatedShows[i + 1]);
   let showIndex = 0;
 
   return WEEKLY_TIMES.map(time => {
@@ -949,27 +980,6 @@ const WEEKLY_GRIDS = {
     primeTime: "Космический призрак",
     offset: 8
   }),
-  thursday: makeWeeklyDay({
-    morning: "Барашек Шон",
-    kids: "Детки из класса 402",
-    reality: "Нейтан спешит на выручку",
-    primeTime: "Команда Фастфуд",
-    offset: 12
-  }),
-  friday: makeWeeklyDay({
-    morning: "Котопес",
-    kids: "Что с Энди",
-    reality: "Простая жизнь",
-    primeTime: "Рик и Морти",
-    offset: 16
-  }),
-  saturday: makeWeeklyDay({
-    morning: "Царь горы",
-    kids: "Жизнь с Луи",
-    reality: "Осборны",
-    primeTime: "Южный парк",
-    offset: 20
-  }),
   sunday: makeWeeklyDay({
     morning: "Крутые бобры",
     kids: "Детки из класса 402",
@@ -977,7 +987,7 @@ const WEEKLY_GRIDS = {
     primeTime: "Робоцып",
     offset: 24
   })
-};;
+};
 
 function minskDateKey(){
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -1000,8 +1010,15 @@ function minskWeekdayLabel(){
   return value.charAt(0).toLocaleUpperCase("ru-RU") + value.slice(1);
 }
 
+// Понедельник и четверг идут по одной сетке, вторник и пятница — по одной, среда и суббота — по одной, воскресенье — своя.
+const WEEKDAY_GRID = {
+  monday: "monday", thursday: "monday",
+  tuesday: "tuesday", friday: "tuesday",
+  wednesday: "wednesday", saturday: "wednesday",
+  sunday: "sunday"
+};
 function weeklyGridKey(){
-  return minskWeekday();
+  return WEEKDAY_GRID[minskWeekday()] || "monday";
 }
 
 function makeTodayGrid(){
@@ -3014,7 +3031,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=30', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=31', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

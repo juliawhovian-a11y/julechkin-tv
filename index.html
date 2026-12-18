@@ -2501,7 +2501,24 @@ function playMovie(){
       forceFullVolume(p);
       p.on("inited", () => forceFullVolume(p));
       p.on("started", () => forceFullVolume(p));
-      p.on("ended", () => { if (token === playToken) playNext(); });
+      let movieDone = false, moviePoll = null;
+      const endMovie = () => {
+        if (movieDone || token !== playToken) return;
+        movieDone = true; clearInterval(moviePoll);
+        try { p.pause(); } catch(e) {}   // не даём ВК включить «следующее видео»
+        playNext();
+      };
+      const checkMovieEnd = st => {
+        if (movieDone || token !== playToken){ clearInterval(moviePoll); return; }
+        try{
+          const cur = Number(st && st.time !== undefined ? st.time : p.getCurrentTime());
+          const dur = Number(st && st.duration !== undefined ? st.duration : p.getDuration());
+          if (Number.isFinite(cur) && Number.isFinite(dur) && dur > 60 && cur >= dur - 1.5) endMovie();
+        }catch(e){}
+      };
+      moviePoll = setInterval(checkMovieEnd, 500);
+      p.on("timeupdate", checkMovieEnd);
+      p.on("ended", endMovie);
       p.on("error", () => { if (token === playToken) scheduleSkip(token); });
       keepMuted = false;
       guardStart(p, token, { onDead: why => {
@@ -2745,7 +2762,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=25', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=26', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

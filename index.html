@@ -2935,7 +2935,7 @@ function updateGuide(){
   const heading = $("guide").querySelector("h2");
   if (heading) heading.textContent = `Программа передач · ${minskWeekdayLabel()}`;
   $("rows").innerHTML = GRID.map((b, i) =>
-    `<div class="row ${i === blockIdx ? "cur" : ""}"><span class="t">${b.time}</span><span>${b.show}</span><span class="c">${b.count} ${plural(b.count)}</span></div>`
+    `<div class="row ${i === blockIdx ? "cur" : ""}"><span class="t">${b.time}</span><span>${b.show}<small style="opacity:.55;font-weight:400"> · дальше серия ${((ptr[b.show] || 0) % Math.max(1, (eps[b.show] || []).length)) + 1} из ${(eps[b.show] || []).length}</small></span><span class="c">${b.count} ${plural(b.count)}</span></div>`
   ).join("") + (MOVIES.list.length ? `<div class="row"><span class="t">${MOVIES.time}</span><span>${MOVIES.label || "КИНО В 21:00"}</span><span class="c">раз в день</span></div>` : "") + badRowsHtml();
 }
 
@@ -3032,7 +3032,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=32', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=33', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

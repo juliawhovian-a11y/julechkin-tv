@@ -8,6 +8,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Julechkin-TV">
 <title>Julechkin-TV</title>
@@ -1039,9 +1040,6 @@ const ADS = {
     "https://vkvideo.ru/video-227268794_456239618",
     "https://vkvideo.ru/video-196880743_456239108",
     "https://vkvideo.ru/video-213803720_456239249",
-    { time: "04:30", show: "Весёлые мелодии", count: 3 },
-    { time: "05:15", show: "Эон Флакс", count: 2 },
-    { time: "06:00", show: "Рик и Морти", count: 2 },
     "video-15656451_165916586",
     "video-15656451_165599833",
     "video-15656451_165441789",
@@ -3016,7 +3014,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=29', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=30', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

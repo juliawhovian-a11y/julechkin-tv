@@ -1513,6 +1513,7 @@ async function loadYouTubePlaylistSources(){
         v: { provider: "youtube", videoId },
         title: "Серия " + (index + 1)
       }));
+      for (let i = problems.length - 1; i >= 0; i--){ if (problems[i].startsWith("«" + show + "»")) problems.splice(i, 1); }   // плейлист загрузился — старое предупреждение больше не верно
 
       // Reset the old VK episode index only once for this YouTube source; keep progress on later launches.
       const migrationKey = `sourceMigration:${show}:${playlistId}`;
@@ -3031,7 +3032,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=31', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=32', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

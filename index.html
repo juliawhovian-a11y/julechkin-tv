@@ -1895,8 +1895,22 @@ function prepareFirstPlayer(){
   frame.referrerPolicy = "no-referrer";
   frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock";
   frame.allowFullscreen = true;
+
+  // VK может не прислать событие load для предварительной загрузки.
+  // Не блокируем кнопку бесконечно: после тайм-аута запуск пойдёт
+  // через новый iframe с autoplay прямо по нажатию пользователя.
+  const preloadTimeout = setTimeout(() => {
+    if (!frame.isConnected || preparedFirstPlayer) return;
+    if (button){
+      button.disabled = false;
+      button.textContent = "▶ Включить эфир";
+    }
+    $("startinfo").textContent = "Предварительная загрузка затянулась. Нажми «Включить эфир» — попробую запустить серию напрямую.";
+  }, 12000);
+
   frame.src = videoEmbedUrl(item, false);
   frame.addEventListener("load", () => {
+    clearTimeout(preloadTimeout);
     // The start screen may have been dismissed and this iframe replaced
     // by the direct-play fallback before its load event arrives.
     if (!frame.isConnected) return;

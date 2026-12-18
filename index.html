@@ -232,10 +232,21 @@
     .bc.on *{animation-duration:.01s !important;animation-delay:0s !important}
   }
 
+  /* ---------- счётчик зрителей ---------- */
+  #viewerCount{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:15;display:flex;flex-direction:column;gap:4px;max-width:min(88vw,420px);padding:7px 12px;border:1px solid rgba(255,212,59,.34);border-radius:12px;background:rgba(10,8,18,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:700 12px/1.2 var(--sans);opacity:.85;pointer-events:none}
+  #viewerCount .vc-main{display:flex;align-items:center;gap:8px;white-space:nowrap}
+  #viewerCount .vc-dot{width:8px;height:8px;border-radius:50%;background:#7d8494}
+  #viewerCount.ready .vc-dot{background:#ff3b4e;animation:vcPulse 1.8s ease-out infinite}
+  #viewerCount.error .vc-dot{background:#d59a50}
+  #viewerCount strong{color:var(--gold);font-variant-numeric:tabular-nums}
+  #viewerCount .vc-status{display:none;font-size:10px;color:#ffd2a3;overflow-wrap:anywhere}
+  #viewerCount.has-detail .vc-status{display:block}
+  @keyframes vcPulse{0%,100%{box-shadow:0 0 0 2px rgba(255,59,78,.2)}50%{box-shadow:0 0 0 6px rgba(255,59,78,0)}}
 </style>
 
 </head>
 <body>
+<div id="viewerCount" aria-live="polite"><div class="vc-main"><span class="vc-dot"></span><span>Сейчас на канале:</span><strong id="viewerCountNumber">—</strong></div><span id="viewerCountStatus" class="vc-status"></span></div>
 
 
 <div id="start">
@@ -2762,11 +2773,14 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=26', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=27', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });
 }
 </script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="./viewer-counter.js?v=5"></script>
 </body>
 </html>

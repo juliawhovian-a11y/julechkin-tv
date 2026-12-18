@@ -2113,7 +2113,8 @@ let adBag = [];
 function nextAd(){
   if (!adSegs.length) return null;
   if (!adBag.length){
-    adBag = adSegs.slice();
+    adBag = adSegs.slice().filter(sg => !isKnownBad({ v: sg.v }));
+    if (!adBag.length) adBag = adSegs.slice();   // всё «плохое» — пробуем заново, вдруг починилось
     for (let i = adBag.length - 1; i > 0; i--){
       const j = Math.floor(Math.random() * (i + 1));
       [adBag[i], adBag[j]] = [adBag[j], adBag[i]];
@@ -2343,7 +2344,8 @@ function hideAdIntros(){
   }
   document.body.classList.remove("slate-break", "video-break");
 }
-function playAdNow(){
+function playAdNow(tries){
+  tries = tries || 0;
   clearTimeout(errTimer);
   document.body.classList.add("ad");
   const seg = nextAd();
@@ -2379,6 +2381,15 @@ function playAdNow(){
     clearAdMonitor();
     try { if (playerRef) playerRef.pause(); } catch(e) {}
     playNext();
+  };
+  // Ролик не открылся: запоминаем его и сразу пробуем другую рекламу (до 3 попыток), потом возвращаемся к эфиру.
+  const adFail = why => {
+    if (finished || armed || token !== playToken) { if (!armed) return; finish(); return; }
+    finished = true;
+    clearTimeout(errTimer);
+    clearAdMonitor();
+    noteBad({ v, show: "Реклама " + v.oid + "_" + v.id, num: 0 }, why);
+    if (tries < 2) playAdNow(tries + 1); else playNext();
   };
 
   const inspectAd = (state) => {
@@ -2425,17 +2436,18 @@ function playAdNow(){
       });
       p.on("started", () => {
         forceFullVolume(p);
+        noteGood({ v });
         arm();
         if (!adPoll) adPoll = setInterval(() => inspectAd(), 250);
       });
       p.on("timeupdate", state => inspectAd(state));
       p.on("ended", finish);
-      p.on("error", finish);
-    }catch(e){}
+      p.on("error", () => adFail("ошибка плеера"));
+    }catch(e){ adFail("плеер не создался"); }
   });
   f.src = src;
   stage.appendChild(f);
-  errTimer = setTimeout(() => { if (!armed) finish(); }, 15000);
+  errTimer = setTimeout(() => { if (!armed) adFail("ролик не начался за 15 с"); }, 15000);
 
   const nxt = queue[0] ? queue[0].show : (nextBlockInfo() || {}).show;
   $("nowTitle").textContent = "Реклама";
@@ -2670,7 +2682,7 @@ function badRowsHtml(){
   const rows = Object.values(badList()).filter(b => Date.now() - b.t < ttl).sort((a, b) => b.t - a.t).slice(0, 12);
   if (!rows.length) return "";
   return `<h3 style="margin:18px 0 8px;font-size:15px;color:#ffb3b3">Не удалось проиграть (за ${PLAYBACK.badTtlHours} ч)</h3>` +
-    rows.map(b => `<div class="row"><span>${esc(b.show)} · серия ${b.num}</span><span class="c">${b.n}×</span></div>`).join("");
+    rows.map(b => `<div class="row"><span>${esc(b.show)}${b.num ? " · серия " + b.num : ""}</span><span class="c">${b.n}×</span></div>`).join("");
 }
 
 function updateGuide(){
@@ -2773,7 +2785,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=27', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=28', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

@@ -1,4 +1,4 @@
-const CACHE = 'julechkin-tv-shell-v27';
+const CACHE = 'julechkin-tv-shell-v28';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', event => {

@@ -1602,14 +1602,15 @@ function buildBlock(i){
       let holidayInserted = false;
       let holidaySpecialOrdinal = -1;
 
-      if (state && !usedHolidaySlot && specialIndices.length){
+      if (state && specialIndices.length){
         const currentOrdinal = specialIndices.indexOf(p);
         if (currentOrdinal !== -1){
-          // Праздничная серия уже подошла по обычной очереди — ставим её без перестановки.
+          // Каждый праздничный выпуск, который идёт по обычному порядку,
+          // тоже учитывается — даже если праздничный слот блока уже занят.
           holidaySpecial = true;
           holidaySpecialOrdinal = currentOrdinal;
           usedHolidaySlot = true;
-        } else {
+        } else if (!usedHolidaySlot){
           // Иначе вставляем следующую праздничную серию перед обычной,
           // не сдвигая указатель обычной ротации.
           const savedCursor = Number(state.episodeCursor[b.show]) || 0;
@@ -1617,13 +1618,6 @@ function buildBlock(i){
           for (let offset = 0; offset < specialIndices.length; offset++){
             const ordinal = (cursor + offset) % specialIndices.length;
             const candidateIndex = specialIndices[ordinal];
-            if (candidateIndex === p){
-              episodeIndex = candidateIndex;
-              holidaySpecial = true;
-              holidaySpecialOrdinal = ordinal;
-              usedHolidaySlot = true;
-              break;
-            }
             const candidateItem = makeItem(candidateIndex, p, true, true, ordinal);
             if (!isKnownBad(candidateItem)){
               episodeIndex = candidateIndex;

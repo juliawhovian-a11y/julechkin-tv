@@ -7,6 +7,7 @@
 <meta name="description" content="Julechkin-TV — персональный телеканал">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2315,7 +2316,12 @@ function startNext(userGesture = false){
     });
     p.on("timeupdate", state => checkPlaybackEnd(state));
     p.on("ended", finishEpisode);
-    p.on("error", () => { clearEndMonitor(); if (guard) guard.stop(); episodeDead(item, "ошибка плеера", token); });
+    p.on("error", ev => {
+      clearEndMonitor(); if (guard) guard.stop();
+      const code = ev && ev.data !== undefined ? ev.data : "";
+      const hint = code === 153 ? " — YouTube не получил адрес сайта (Referer): проверьте блокировщики и настройки приватности Safari" : "";
+      episodeDead(item, "ошибка плеера" + (code !== "" ? " " + code : "") + hint, token);
+    });
     guard = guardStart(p, token, {
       whenStarted: () => { clearTimeout(errTimer); noteGood(item); },
       onDead: why => {
@@ -3086,7 +3092,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=33', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=34', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

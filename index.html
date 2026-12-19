@@ -2435,14 +2435,25 @@ function onEpisodeEnded(){
   playNext();
 }
 
-const VIEWER_PHOTO = { src: "media/viewer-photo.jpg", kicker: "Фото наших телезрителей", stamp: "★ ТЕЛЕЗРИТЕЛЬ ДНЯ ★" };
+// Фото телезрителей: перебивка показывает их по очереди. pos — какая часть кадра остаётся при обрезке под узкую колонку.
+const VIEWER_PHOTOS = [
+  { src: "media/viewer-photo.jpg",   pos: "50% 40%" },
+  { src: "media/viewer-photo-2.jpg", pos: "45% 50%" },
+  { src: "media/viewer-photo-3.jpg", pos: "50% 50%" }
+];
+const VIEWER_TEXT = { kicker: "Фото наших телезрителей", stamp: "★ ТЕЛЕЗРИТЕЛЬ ДНЯ ★" };
+let viewerPhotoIdx = Math.floor(Math.random() * VIEWER_PHOTOS.length);
+function nextViewerPhoto(){
+  viewerPhotoIdx = (viewerPhotoIdx + 1) % VIEWER_PHOTOS.length;
+  return Object.assign({}, VIEWER_TEXT, VIEWER_PHOTOS[viewerPhotoIdx]);
+}
 
 function playAd(){
   // Три типа фирменной перебивки: классическая заставка, стоп-моушен с котиками и «Фото наших телезрителей»
   const r = Math.random();
   if (r < 0.34) showAdSlate(() => playAdNow());
   else if (r < 0.67) showAdVideo(() => playAdNow());
-  else showAdVideo(() => playAdNow(), VIEWER_PHOTO);
+  else showAdVideo(() => playAdNow(), nextViewerPhoto());
 }
 
 const CAT_IMAGE_PARTS = [
@@ -2586,7 +2597,7 @@ function showAdVideo(done, special){
       // фото телезрителей: одна целая картинка вместо листа с котиками
       image.style.backgroundImage = `url("${special.src}")`;
       image.style.backgroundSize = "cover";
-      image.style.backgroundPosition = "50% 40%";
+      image.style.backgroundPosition = special.pos || "50% 40%";
       image.style.opacity = "1";
       if (kicker) kicker.textContent = special.kicker;
       if (stamp) stamp.textContent = special.stamp;
@@ -3135,7 +3146,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=34', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=35', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

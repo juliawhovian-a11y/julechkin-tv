@@ -1866,6 +1866,26 @@ function isKnownBad(item){
   return !!(b && b.n >= 2 && Date.now() - b.t < PLAYBACK.badTtlHours * 3600e3);
 }
 
+// Некоторые ролики в ВК на самом деле лежат на YouTube, и YouTube внутри плеера ВК требует адрес сайта (иначе «Error 153»).
+// Для остальных роликов ВК лучше работает без адреса. Поэтому при сбое пробуем один раз другой режим и запоминаем, какой сработал.
+const REF = { tried: new Set() };
+function refMode(v){ return (store.get("refMode", {}))[vidKey({ v })] || "none"; }
+function setRefMode(v, m){
+  const o = store.get("refMode", {}), k = vidKey({ v });
+  if (m === "none") delete o[k]; else o[k] = m;
+  const keys = Object.keys(o); if (keys.length > 200) delete o[keys[0]];
+  store.set("refMode", o);
+}
+const refPolicy = v => refMode(v) === "origin" ? "strict-origin-when-cross-origin" : "no-referrer";
+// true — режим переключён, нужно повторить попытку; false — уже пробовали, возвращаем как было.
+function refRetry(v){
+  const k = vidKey({ v });
+  if (!k) return false;
+  if (!REF.tried.has(k)){ REF.tried.add(k); setRefMode(v, refMode(v) === "origin" ? "none" : "origin"); return true; }
+  if (refMode(v) === "origin") setRefMode(v, "none");
+  return false;
+}
+
 function showTapHint(text){ const h = $("tapHint"); if (h){ h.textContent = text; h.classList.add("show"); } }
 function hideTapHint(){ const h = $("tapHint"); if (h) h.classList.remove("show"); }
 
@@ -1875,7 +1895,7 @@ function kickPlay(p){
 
 function makeFrame(item, autoplay){
   const frame = document.createElement("iframe");
-  frame.referrerPolicy = "no-referrer";
+  frame.referrerPolicy = isYouTubeItem(item) ? "strict-origin-when-cross-origin" : refPolicy(item.v);
   frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock";
   frame.allowFullscreen = true;
   frame.src = videoEmbedUrl(item, autoplay);
@@ -2066,6 +2086,7 @@ function guardStart(p, token, opts){
 function episodeDead(item, why, token){
   if (token !== playToken) return;
   clearTimeout(errTimer);
+  if (!isYouTubeItem(item) && item.v && refRetry(item.v)){ queue.unshift(item); playNext(); return; }
   FAILS.streak++;
   if (FAILS.streak < PLAYBACK.maxFailStreak) noteBad(item, why);
   const stuck = FAILS.streak >= PLAYBACK.maxFailStreak;
@@ -2228,7 +2249,7 @@ function startNext(userGesture = false){
   const frame = prepared ? prepared.frame : document.createElement("iframe");
   if (!prepared){
     const isYouTube = isYouTubeItem(item);
-    frame.referrerPolicy = isYouTube ? "strict-origin-when-cross-origin" : "no-referrer";
+    frame.referrerPolicy = isYouTube ? "strict-origin-when-cross-origin" : refPolicy(item.v);
     frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock";
     frame.allowFullscreen = true;
     if (isYouTube){
@@ -2628,8 +2649,8 @@ function playAdNow(tries){
   const stage = $("stage");
   stage.innerHTML = "";
   const f = document.createElement("iframe");
-  // Mimic a local HTML file: do not send the GitHub Pages origin as the VK embed referrer.
-  f.referrerPolicy = "no-referrer";
+  // Обычно без адреса сайта (как с локального файла); для роликов, которые ВК берёт с YouTube, запоминается другой режим.
+  f.referrerPolicy = refPolicy(v);
   f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   f.allowFullscreen = true;
 
@@ -2658,6 +2679,7 @@ function playAdNow(tries){
     finished = true;
     clearTimeout(errTimer);
     clearAdMonitor();
+    if (refRetry(v)){ adBag.push(seg); playAdNow(tries); return; }   // тот же ролик, но с другим режимом адреса сайта
     noteBad({ v, show: "Реклама " + v.oid + "_" + v.id, num: 0 }, why);
     if (tries < 2) playAdNow(tries + 1); else playNext();
   };
@@ -3086,7 +3108,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=33', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=34', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

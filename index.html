@@ -315,6 +315,7 @@
   </div>
 </div>
 
+<audio id="bumperMusic" preload="none" playsinline></audio>
 <div id="tapHint" role="status"></div>
 
 <div id="guide">
@@ -2608,7 +2609,8 @@ function showAdVideo(done, special){
       if (stamp) stamp.textContent = "★ CAT CAM ★";
       setCatPhotoForRotation(image);   // одно фото на всю перебивку, следующее — в следующий раз
     }
-    try {
+    if (special){ startBumperMusic(BREAK_SECONDS.cats); }
+    else try {
       audio.pause();
       audio.currentTime = 0;
       audio.loop = true;            // звук короче перебивки — повторяем до конца
@@ -2622,6 +2624,7 @@ function showAdVideo(done, special){
     } catch(e) { console.warn("Cats bumper audio start failed:", e); }
 
     adVideoTimer = setTimeout(() => {
+      stopBumperMusic();
       panel.classList.remove("on");
       document.body.classList.remove("video-break");
       audio.pause();
@@ -2638,6 +2641,31 @@ function showAdVideo(done, special){
   });
 }
 
+// Музыка перебивок: три ритмичных электронных трека, выбираются по кругу со случайного.
+const BUMPER_MUSIC = { files: ["media/bumper-music-1.mp3", "media/bumper-music-2.mp3", "media/bumper-music-3.mp3"], volume: 0.5, fadeMs: 600 };
+let bumperMusicIdx = Math.floor(Math.random() * 3), bumperMusicFade = null, bumperMusicTimer = null;
+function stopBumperMusic(){
+  const a = $("bumperMusic"); if (!a) return;
+  clearTimeout(bumperMusicTimer); clearInterval(bumperMusicFade);
+  if (a.paused){ return; }
+  const from = a.volume, steps = 12; let i = 0;
+  bumperMusicFade = setInterval(() => {
+    i++; try { a.volume = Math.max(0, from * (1 - i / steps)); } catch(e) {}
+    if (i >= steps){ clearInterval(bumperMusicFade); try { a.pause(); } catch(e) {} }
+  }, BUMPER_MUSIC.fadeMs / steps);
+}
+function startBumperMusic(seconds){
+  const a = $("bumperMusic"); if (!a) return;
+  clearTimeout(bumperMusicTimer); clearInterval(bumperMusicFade);
+  try {
+    bumperMusicIdx = (bumperMusicIdx + 1) % BUMPER_MUSIC.files.length;
+    a.src = BUMPER_MUSIC.files[bumperMusicIdx];
+    a.loop = true; a.muted = false; a.volume = BUMPER_MUSIC.volume; a.currentTime = 0;
+    const p = a.play(); if (p && typeof p.catch === "function") p.catch(() => {});
+    if (seconds) bumperMusicTimer = setTimeout(stopBumperMusic, Math.max(0, seconds * 1000 - BUMPER_MUSIC.fadeMs));
+  } catch(e) {}
+}
+
 function showAdSlate(done){
   clearTimeout(adSlateTimer);
   const panel = $("adSlate");
@@ -2648,7 +2676,9 @@ function showAdSlate(done){
   fillClocks();
   document.body.classList.add("ad", "slate-break");
   restartPanel(panel, BREAK_SECONDS.slate);
+  startBumperMusic(BREAK_SECONDS.slate);
   adSlateTimer = setTimeout(() => {
+    stopBumperMusic();
     panel.classList.remove("on");
     document.body.classList.remove("slate-break");
     adSlateTimer = null;
@@ -2657,6 +2687,7 @@ function showAdSlate(done){
 }
 
 function hideAdIntros(){
+  stopBumperMusic();
   clearTimeout(adSlateTimer);
   clearTimeout(adVideoTimer);
   adSlateTimer = null;
@@ -2966,10 +2997,12 @@ function showBumper(info, done){
   document.body.classList.add("bumper");
   restartPanel($("bumper"), BUMPER.seconds);
   bumperDone = done;
+  startBumperMusic(BUMPER.seconds);
   bumperTimer = setTimeout(skipBumper, BUMPER.seconds * 1000);
 }
 
 function hideBumper(){
+  stopBumperMusic();
   clearTimeout(bumperTimer);
   $("bumper").classList.remove("on");
   document.body.classList.remove("bumper");
@@ -3097,6 +3130,10 @@ async function keepAwake(){
 }
 
 $("go").addEventListener("click", () => {
+  try {   // «разблокируем» звук перебивок жестом пользователя (особенно важно для iPhone)
+    const m = $("bumperMusic");
+    if (m){ m.src = BUMPER_MUSIC.files[0]; m.muted = true; const pr = m.play(); if (pr && pr.then) pr.then(() => { m.pause(); m.muted = false; }).catch(() => { m.muted = false; }); }
+  } catch(e) {}
   $("start").style.display = "none";
   document.body.classList.add("live");
   keepAwake();

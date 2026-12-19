@@ -2429,10 +2429,14 @@ function onEpisodeEnded(){
   playNext();
 }
 
+const VIEWER_PHOTO = { src: "media/viewer-photo.jpg", kicker: "Фото наших телезрителей", stamp: "★ ТЕЛЕЗРИТЕЛЬ ДНЯ ★" };
+
 function playAd(){
-  // Два типа фирменной перебивки: классическая заставка или стоп-моушен с котиками.
-  if (Math.random() < 0.5) showAdSlate(() => playAdNow());
-  else showAdVideo(() => playAdNow());
+  // Три типа фирменной перебивки: классическая заставка, стоп-моушен с котиками и «Фото наших телезрителей»
+  const r = Math.random();
+  if (r < 0.34) showAdSlate(() => playAdNow());
+  else if (r < 0.67) showAdVideo(() => playAdNow());
+  else showAdVideo(() => playAdNow(), VIEWER_PHOTO);
 }
 
 const CAT_IMAGE_PARTS = [
@@ -2483,6 +2487,7 @@ function assembleCatsAsset(paths, mimeType){
   });
 }
 
+let catSpriteUrl = "";
 function prepareCatsMedia(){
   const image = $("adCatsImage");
   const audio = $("adCatsAudio");
@@ -2492,6 +2497,7 @@ function prepareCatsMedia(){
       assembleCatsAsset(CAT_IMAGE_PARTS, "image/webp"),
       assembleCatsAsset(CAT_AUDIO_PARTS, "audio/mpeg")
     ]).then(([imageUrl, audioUrl]) => {
+      catSpriteUrl = imageUrl;
       image.style.backgroundImage = `url("${imageUrl}")`;
       image.style.backgroundPosition = "0% 0%";
       audio.src = audioUrl;
@@ -2555,7 +2561,7 @@ function fillRows(container, rows, rowCls, timeCls, nameCls){
   });
 }
 
-function showAdVideo(done){
+function showAdVideo(done, special){
   clearTimeout(adVideoTimer);
   const panel = $("adVideoBreak");
   const image = $("adCatsImage");
@@ -2569,7 +2575,22 @@ function showAdVideo(done){
 
   prepareCatsMedia().then(({ image, audio }) => {
     restartPanel(panel, BREAK_SECONDS.cats);
-    setCatPhotoForRotation(image);   // одно фото на всю перебивку, следующее — в следующий раз
+    const kicker = panel.querySelector(".av-kicker"), stamp = panel.querySelector(".ad-video-stamp");
+    if (special){
+      // фото телезрителей: одна целая картинка вместо листа с котиками
+      image.style.backgroundImage = `url("${special.src}")`;
+      image.style.backgroundSize = "cover";
+      image.style.backgroundPosition = "50% 40%";
+      image.style.opacity = "1";
+      if (kicker) kicker.textContent = special.kicker;
+      if (stamp) stamp.textContent = special.stamp;
+    } else {
+      if (catSpriteUrl) image.style.backgroundImage = `url("${catSpriteUrl}")`;
+      image.style.backgroundSize = "";
+      if (kicker) kicker.textContent = "Не переключайтесь";
+      if (stamp) stamp.textContent = "★ CAT CAM ★";
+      setCatPhotoForRotation(image);   // одно фото на всю перебивку, следующее — в следующий раз
+    }
     try {
       audio.pause();
       audio.currentTime = 0;

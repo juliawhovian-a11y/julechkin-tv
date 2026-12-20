@@ -1815,10 +1815,29 @@ function playNext(){
   showBumper(info, startNext);
 }
 
+// Сохранённая позиция для этой серии (если страницу перезагрузили посреди неё).
+let liveProbe = null;     // последняя известная позиция воспроизведения (для сохранения при уходе со страницы)
+function saveLiveCheckpoint(){
+  try{
+    if (liveProbe && liveProbe.token === playToken && Number.isFinite(liveProbe.time) && liveProbe.time > 2)
+      store.set("playbackCheckpoint", { show: liveProbe.show, num: liveProbe.num, time: liveProbe.time });
+  }catch(e){}
+}
+window.addEventListener("pagehide", saveLiveCheckpoint);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveLiveCheckpoint(); });
+function checkpointTime(item){
+  try{
+    const cp = store.get("playbackCheckpoint", null);
+    if (cp && item && cp.show === item.show && cp.num === item.num && Number.isFinite(cp.time) && cp.time > 2) return cp.time;
+  }catch(e){}
+  return 0;
+}
 function videoEmbedUrl(item, autoplay){
   const v = item.v;
+  const startAt = checkpointTime(item) || (Number.isFinite(item.start) ? item.start : 0);
   if (v && v.provider === "youtube"){
     const params = new URLSearchParams({
+      ...(startAt > 0 ? { start: String(Math.floor(startAt)) } : {}),
       autoplay: autoplay ? "1" : "0",
       enablejsapi: "1",
       origin: location.origin,
@@ -1831,6 +1850,7 @@ function videoEmbedUrl(item, autoplay){
   }
   let src = `https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}&hd=2&autoplay=${autoplay ? 1 : 0}&js_api=1`;
   if (v.hash) src += `&hash=${v.hash}`;
+  if (startAt > 0) src += `&t=${fmtT(startAt)}`;   // плеер сам начнёт с нужного места, не дожидаясь seek
   return src;
 }
 
@@ -2234,10 +2254,8 @@ function startNext(userGesture = false){
   if (!item.holidayInserted) ptr[item.show] = (item.num - 1) % item.total;
   else if (Number.isInteger(item.pointerAfter)) ptr[item.show] = item.pointerAfter;
   store.set("ptr", ptr);
-  const savedCheckpoint = store.get("playbackCheckpoint", null);
-  if (savedCheckpoint && savedCheckpoint.show === item.show &&
-      savedCheckpoint.num === item.num && Number.isFinite(savedCheckpoint.time) &&
-      savedCheckpoint.time > 2) item.resumeAt = savedCheckpoint.time;
+  const savedTime = checkpointTime(item);
+  if (savedTime) item.resumeAt = savedTime;
   currentBlockDone++;
   const token = ++playToken;
 
@@ -2286,6 +2304,7 @@ function startNext(userGesture = false){
     p.on("inited", () => forceFullVolume(p));
     p.on("started", () => forceFullVolume(p));
     let segmentStarted = false, endPoll = null, lastTime = 0, lastCheckpointTime = -1, finishHandled = false, guard = null;
+    let resumePending = Number.isFinite(item.resumeAt) && item.resumeAt > 2;   // пока плеер не доехал до сохранённого места, позицию не перезаписываем
     keepMuted = false;
     const clearEndMonitor = () => { if (endPoll) clearInterval(endPoll); endPoll = null; };
     const finishEpisode = () => {
@@ -2304,10 +2323,12 @@ function startNext(userGesture = false){
         const current = Number.isFinite(stateTime) ? stateTime : p.getCurrentTime();
         const duration = Number.isFinite(stateDuration) ? stateDuration : p.getDuration();
         if (!Number.isFinite(current)) return;
-        if (Math.abs(current - lastCheckpointTime) >= 5){
+        if (resumePending && current >= item.resumeAt - 8) resumePending = false;
+        if (!resumePending && Math.abs(current - lastCheckpointTime) >= 5){
           store.set("playbackCheckpoint", { show:item.show, num:item.num, time:current });
           lastCheckpointTime = current;
         }
+        liveProbe = { show:item.show, num:item.num, time:current, token };
         // На iPhone страница засыпает и серия может не «доиграть» до конца. Поэтому серия засчитывается как просмотренная после 80%.
         if (!item.counted){
           const segFrom = Number.isFinite(item.start) ? item.start : 0;
@@ -2334,6 +2355,15 @@ function startNext(userGesture = false){
       if (Number.isFinite(resumePosition) && resumePosition > 0 && !segmentStarted){
         segmentStarted = true;
         try { p.seek(resumePosition); } catch(e) {}
+        // seek сразу после старта ВК иногда игнорирует — проверяем и повторяем (до 6 раз)
+        let tries = 0;
+        const verify = setInterval(() => {
+          if (token !== playToken || finishHandled){ clearInterval(verify); return; }
+          let cur = NaN; try { cur = Number(p.getCurrentTime()); } catch(e) {}
+          if (Number.isFinite(cur) && cur >= resumePosition - 8){ clearInterval(verify); return; }
+          if (++tries > 6){ clearInterval(verify); resumePending = false; return; }
+          try { p.seek(resumePosition); } catch(e) {}
+        }, 1500);
       }
     });
     p.on("timeupdate", state => checkPlaybackEnd(state));
@@ -3183,7 +3213,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=37', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=38', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

@@ -2641,9 +2641,9 @@ function showAdVideo(done, special){
   });
 }
 
-// Музыка перебивок: трек Юлии (короткий, зацикливается на время перебивки).
-const BUMPER_MUSIC = { files: ["media/bumper-music-julia.mp3"], volume: 0.5, fadeMs: 600 };
-let bumperMusicIdx = 0, bumperMusicFade = null, bumperMusicTimer = null;
+// Музыка перебивок: треки Юлии (короткие, зацикливаются на время перебивки), идут по очереди.
+const BUMPER_MUSIC = { files: ["media/bumper-music-julia.mp3", "media/bumper-music-neon.mp3"], volume: 0.5, fadeMs: 600 };
+let bumperMusicIdx = Math.floor(Math.random() * BUMPER_MUSIC.files.length), bumperMusicFade = null, bumperMusicTimer = null;
 function stopBumperMusic(){
   const a = $("bumperMusic"); if (!a) return;
   clearTimeout(bumperMusicTimer); clearInterval(bumperMusicFade);
@@ -3183,7 +3183,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=36', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=37', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

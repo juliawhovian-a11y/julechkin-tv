@@ -2060,7 +2060,7 @@ function guardStart(p, token, opts){
   };
 
   const markStarted = () => {
-    if (started) return;
+    if (!alive() || started) return;
     started = true; sawEvent = true;
     if (opts.whenStarted) opts.whenStarted();
     if (mutedTried) setTimeout(restoreSound, 1200); else hideTapHint();
@@ -2072,7 +2072,7 @@ function guardStart(p, token, opts){
   try {
     p.on("volumechange", st => {      // эхо наших же mute()/setVolume() не считаем признаком «плеер жив»
       const muted = st && (st.muted === true || st.muted === "true");
-      if (started && !muted){ keepMuted = false; hideTapHint(); }   // зритель сам включил звук
+      if (alive() && started && !muted){ keepMuted = false; hideTapHint(); }   // зритель сам включил звук
     });
   } catch(e) {}
 
@@ -2415,6 +2415,8 @@ function buildAdSegments(){
     while (i < pts.length - 1){
       let j = i + 1;
       while (j < pts.length - 1 && pts[j] - pts[i] < ADS.targetSeconds) j++;
+      // Короткий хвост иначе пропадёт из-за порога в 20 секунд.
+      if (total - pts[j] < 20 && total - pts[i] <= ADS.maxSeconds) j = pts.length - 1;
       const dur = Math.min(pts[j] - pts[i], ADS.maxSeconds);
       if (dur >= 20) segs.push({ v, start: pts[i], dur });
       i = j;
@@ -2430,11 +2432,14 @@ function buildAdBlocks(){
 }
 
 let adBag = [];
+function adAvailable(seg){
+  const b = badList()[vidKey(seg)];
+  return !b || Date.now() - b.t >= PLAYBACK.badTtlHours * 3600e3;
+}
 function nextAd(){
-  if (!adSegs.length) return null;
+  adBag = adBag.filter(adAvailable);
   if (!adBag.length){
-    adBag = adSegs.slice().filter(sg => !isKnownBad({ v: sg.v }));
-    if (!adBag.length) adBag = adSegs.slice();   // всё «плохое» — пробуем заново, вдруг починилось
+    adBag = adSegs.filter(adAvailable);
     for (let i = adBag.length - 1; i > 0; i--){
       const j = Math.floor(Math.random() * (i + 1));
       [adBag[i], adBag[j]] = [adBag[j], adBag[i]];
@@ -2462,7 +2467,7 @@ function markCurrentEpisodeComplete(){
 function onEpisodeEnded(){
   markCurrentEpisodeComplete();
   const due = ADS.mode === "episode" || (ADS.mode === "block" && queue.length === 0);
-  if (due && adSegs.length){ playAd(); return; }
+  if (due && adSegs.some(adAvailable)){ playAd(); return; }
   playNext();
 }
 
@@ -2610,6 +2615,7 @@ function fillRows(container, rows, rowCls, timeCls, nameCls){
 }
 
 function showAdVideo(done, special){
+  const introToken = playToken;
   clearTimeout(adVideoTimer);
   const panel = $("adVideoBreak");
   const image = $("adCatsImage");
@@ -2622,6 +2628,7 @@ function showAdVideo(done, special){
   document.body.classList.add("ad", "video-break");
 
   prepareCatsMedia().then(({ image, audio }) => {
+    if (introToken !== playToken) return;
     restartPanel(panel, BREAK_SECONDS.cats);
     const kicker = panel.querySelector(".av-kicker"), stamp = panel.querySelector(".ad-video-stamp");
     if (special){
@@ -2664,6 +2671,7 @@ function showAdVideo(done, special){
       done();
     }, BREAK_SECONDS.cats * 1000);
   }).catch(error => {
+    if (introToken !== playToken) return;
     console.warn("Cats still-image bumper could not be prepared:", error);
     panel.classList.remove("on");
     document.body.classList.remove("video-break");
@@ -2734,11 +2742,12 @@ function hideAdIntros(){
   }
   document.body.classList.remove("slate-break", "video-break");
 }
-function playAdNow(tries){
-  tries = tries || 0;
+function playAdNow(tries = 0, retry = null){
   clearTimeout(errTimer);
+  hideTapHint();
+  keepMuted = false;
   document.body.classList.add("ad");
-  const seg = nextAd();
+  const seg = retry || nextAd();
   if (!seg){ playNext(); return; }
   const token = ++playToken;
   const v = seg.v;
@@ -2758,8 +2767,10 @@ function playAdNow(tries){
   let adPoll = null;
   let lastAdTime = 0;
   let playerRef = null;
+  let guard = null, lastProgress = Date.now(), confirmed = false;
 
   const clearAdMonitor = () => {
+    if (guard) guard.stop();
     if (adPoll) clearInterval(adPoll);
     adPoll = null;
   };
@@ -2772,20 +2783,33 @@ function playAdNow(tries){
     try { if (playerRef) playerRef.pause(); } catch(e) {}
     playNext();
   };
-  // Ролик не открылся: запоминаем его и сразу пробуем другую рекламу (до 3 попыток), потом возвращаемся к эфиру.
-  const adFail = why => {
-    if (finished || armed || token !== playToken) { if (!armed) return; finish(); return; }
+  const adFail = (why, retryPolicy = false) => {
+    if (finished || token !== playToken) return;
+    if (confirmed){ finish(); return; }
     finished = true;
     clearTimeout(errTimer);
     clearAdMonitor();
-    if (refRetry(v)){ adBag.push(seg); playAdNow(tries); return; }   // тот же ролик, но с другим режимом адреса сайта
-    noteBad({ v, show: "Реклама " + v.oid + "_" + v.id, num: 0 }, why);
+    try { if (playerRef) playerRef.pause(); } catch(e) {}
+    if (retryPolicy && !retry && refRetry(v)) {
+      playAdNow(tries, seg);
+      return;
+    }
+    if (retry) refRetry(v);
+    REF.tried.delete(vidKey(seg));
+    noteBad({ v, show: "Реклама " + vidKey(seg), num: 0 }, why);
     if (tries < 2) playAdNow(tries + 1); else playNext();
   };
 
   const inspectAd = (state) => {
     if (finished || token !== playToken) {
       clearAdMonitor();
+      return;
+    }
+    if (confirmed && state === undefined){
+      try { if (playerRef.getState() === "paused") lastProgress = Date.now(); } catch(e) {}
+    }
+    if (Date.now() - lastProgress > 18000) {
+      adFail("воспроизведение остановилось");
       return;
     }
     try {
@@ -2795,6 +2819,15 @@ function playAdNow(tries){
       const duration = Number.isFinite(dFromState) ? dFromState : (playerRef && playerRef.getDuration());
       if (!Number.isFinite(current)) return;
 
+      if (current > lastAdTime && current > seg.start + 0.4){
+        lastProgress = Date.now();
+        if (!confirmed){
+          confirmed = true;
+          REF.tried.delete(vidKey(seg));
+          noteGood({ v });
+          arm();
+        }
+      }
       const target = seg.whole ? duration : seg.start + seg.dur;
       if (Number.isFinite(target) && target > 1 && current >= target - 0.75) {
         finish();
@@ -2809,36 +2842,39 @@ function playAdNow(tries){
   };
 
   const arm = () => {
-    if (armed || token !== playToken) return;
+    if (finished || armed || token !== playToken) return;
     armed = true;
     clearTimeout(errTimer);
     errTimer = setTimeout(finish, Math.max(15, seg.dur + 12) * 1000);
   };
 
   f.addEventListener("load", () => {
-    if (token !== playToken) return;
+    if (finished || token !== playToken || playerRef) return;
     try{
       const p = VK.VideoPlayer(f);
       playerRef = p;
       forceFullVolume(p);
-      p.on("inited", () => {
-        forceFullVolume(p);
-        if (!adPoll) adPoll = setInterval(() => inspectAd(), 250);
+      guard = guardStart(p, token, {
+        whenStarted: arm,
+        onDead: why => adFail(why, true)
       });
-      p.on("started", () => {
-        forceFullVolume(p);
-        noteGood({ v });
-        arm();
-        if (!adPoll) adPoll = setInterval(() => inspectAd(), 250);
+      adPoll = setInterval(() => inspectAd(), 500);
+      p.on("inited", () => {
+        if (!finished && !armed && token === playToken) kickPlay(p);
       });
       p.on("timeupdate", state => inspectAd(state));
       p.on("ended", finish);
-      p.on("error", () => adFail("ошибка плеера"));
-    }catch(e){ adFail("плеер не создался"); }
-  });
+      p.on("error", () => adFail("ошибка плеера", true));
+      kickPlay(p);
+    }catch(e){
+      if (!finished && token === playToken) finish();
+    }
+  }, { once: true });
   f.src = src;
   stage.appendChild(f);
-  errTimer = setTimeout(() => { if (!armed) adFail("ролик не начался за 15 с"); }, 15000);
+  errTimer = setTimeout(() => {
+    if (!armed && token === playToken) adFail("ролик не начался за 15 с");
+  }, PLAYBACK.deadAfterMs);
 
   const nxt = queue[0] ? queue[0].show : (nextBlockInfo() || {}).show;
   $("nowTitle").textContent = "Реклама";

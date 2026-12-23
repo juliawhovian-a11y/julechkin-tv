@@ -21,11 +21,11 @@
     <div id="rcPanel" hidden><section id="rcBox" role="dialog" aria-modal="true" aria-label="Пульт">
     <h2>Пульт на телефоне</h2><p id="rcStatus" aria-live="polite"></p>
     <div id="rcQR"></div>
-    <small>Код действует до перезагрузки эфира. Не показывайте его посторонним.</small>
+    <small>Не показывайте код посторонним. Резервная связь через EMQX с шифрованием команд.</small>
     <button id="rcEnd">Отключить</button> <button id="rcClose">Закрыть</button>
     </section></div>`);
   const panel=$("rcPanel"), open=$("rcOpen"), status=$("rcStatus"), qr=$("rcQR");
-  let peer=null, link=null, code="", url="", generation=0, pulse, dismiss, hover, lastSeen=0;
+  let relay=null,relayTimer,peer=null, link=null, code="", url="", generation=0, pulse, dismiss, hover, lastSeen=0;
   let deadline=0, sleepTimer;
   const live=()=>document.body.classList.contains("live");
   const ad=()=>document.body.classList.contains("ad") && !bumperDone;
@@ -134,7 +134,11 @@
     qr.innerHTML=q.createSvgTag({cellSize:6,margin:24,scalable:true});
   }
   function disconnect(){
-    generation++;clearInterval(pulse);clearTimeout(dismiss);
+    generation++;clearInterval(pulse);clearTimeout(relayTimer);
+    const oldRelay=relay;relay=null;
+    if(oldRelay && link===oldRelay){
+      oldRelay.send({type:"bye"});setTimeout(()=>oldRelay.close(),350);
+    }else oldRelay?.close();clearTimeout(dismiss);
     const prev=peer;peer=null;link=null;code="";url="";
     prev?.destroy();qr.replaceChildren();open.classList.remove("linked");
   }
@@ -152,53 +156,87 @@
       if(generation!==version)return;
       disconnect();notice("Нет связи. Проверьте интернет и попробуйте ещё раз.");$("rcEnd").textContent="Повторить";
     };
-    const timeout=setTimeout(()=>{if(!url)fail()},18000);
+    const timeout=setTimeout(()=>{if(!url)fail()},15000);
     try{
-      if(!window.Peer)await load("./vendor/peer.min.js");
       if(!window.qrcode)await load("./vendor/qr.js");
       if(version!==generation)return;
       code=randomID();
-      const id="jtv-"+randomID();
-      peer=new Peer(id);
-      peer.on("open",()=>{
-        if(version!==generation)return;
-        clearTimeout(timeout);
-        url=new URL("remote.html",location.href).href+"#"+id+"."+code;
-        $("rcEnd").textContent="Отключить";
-        draw();
-      });
-      peer.on("connection",c=>{
-        if(version!==generation||c.label!=="jtv1"){c.close();return}
-        const wait=setTimeout(()=>{if(link!==c)c.close()},8000);
-        c.on("data",m=>{
-          if(version!==generation||!m||typeof m!=="object")return;
-          if(link!==c){
-            if(!code||m.auth!==code){c.close();return}
-            clearTimeout(wait);
-            const old=link;link=c;old?.close();
-            open.classList.add("linked");draw();
-            clearTimeout(dismiss);dismiss=setTimeout(()=>panel.hidden=true,1100);
-          }
-          lastSeen=Date.now();
-          if(m.cmd==="unlink"){disconnect();panel.hidden=true;return}
-          if(m.cmd)try{command(m)}catch(e){send({type:"error",text:"Команда недоступна для этого видео"})}
-          send(snapshot());
-        });
-        c.on("close",()=>{if(link===c){link=null;open.classList.remove("linked");draw()}});
-        c.on("error",()=>c.close());
-      });
-      peer.on("error",e=>{if(!link && (peer?.destroyed||!url))fail()});
+      const id="jtv-"+randomID(),room=randomID(),key=randomID();
+      clearTimeout(timeout);
+      url=new URL("remote.html?v=2",location.href).href+"#"+[id,code,room,key].join(".");
+      $("rcEnd").textContent="Отключить";
+      draw();
+      let connecting=false;
+      function accept(c,m,authenticated){
+        if(version!==generation||!m||typeof m!=="object")return;
+        if(link!==c){
+          if(!authenticated)return;
+          const old=link;link=c;
+          if(old && old!==relay)old.close();
+          if(relay && c!==relay){relay.close();relay=null}
+          open.classList.add("linked");draw();
+          clearTimeout(dismiss);dismiss=setTimeout(()=>panel.hidden=true,1100);
+        }
+        lastSeen=Date.now();
+        if(m.cmd==="unlink"){disconnect();panel.hidden=true;return}
+        if(m.cmd)try{command(m)}catch(e){send({type:"error",text:"Команда недоступна для этого видео"})}
+        if(m.hello && c===relay)send({...snapshot(),request:m.request});
+        else send(snapshot());
+      }
+      function dropped(c){
+        if(version!==generation || !c || link!==c)return;
+        link=null;open.classList.remove("linked");draw();backup();
+      }
+      async function backup(){
+        if(version!==generation||link||relay||connecting)return;
+        connecting=true;
+        try{
+          if(!window.jtvRelay)await load("./relay.js?v=1");
+          if(version!==generation||link)return;
+          const channel=await jtvRelay(room,key,true,(m,c)=>{
+            if(c===relay && (!link || link===c))accept(c,m,m?.hello===true);
+          },()=>{
+            if(version===generation&&!link&&!peer?.open)
+              notice("Нет связи с серверами пульта. Проверьте интернет на компьютере.");
+          });
+          if(version!==generation||link)channel.close();
+          else relay=channel;
+        }catch(e){if(version===generation&&!link&&!peer?.open)notice("Запасная связь недоступна. Проверьте интернет и обновите браузер.")}
+        finally{connecting=false}
+      }
+      relayTimer=setTimeout(backup,4500);
       pulse=setInterval(()=>{
-        if(link && Date.now()-lastSeen>25000)link.close();
-        if(peer?.destroyed && !link){fail();return}
+        if(link && Date.now()-lastSeen>25000){
+          const old=link;
+          if(old!==relay)old.close();
+          dropped(old);
+        }
         if(peer?.disconnected && !peer.destroyed)try{peer.reconnect()}catch(e){}
         if(link)send(snapshot());
+        else if((relay?.open||peer?.open) && status.textContent.startsWith("Нет связи"))draw();
       },2000);
+      try{
+        if(!window.Peer)await load("./vendor/peer.min.js");
+        if(version!==generation)return;
+        peer=new Peer(id);
+        peer.on("connection",c=>{
+          if(version!==generation||c.label!=="jtv1"){c.close();return}
+          const wait=setTimeout(()=>{if(link!==c)c.close()},8000);
+          c.on("data",m=>{
+            if(link===relay && relay && Date.now()-lastSeen<3000){c.close();return}
+            if(link!==c && (!code||m?.auth!==code)){c.close();return}
+            clearTimeout(wait);accept(c,m,m?.auth===code);
+          });
+          c.on("close",()=>dropped(c));
+          c.on("error",()=>c.close());
+        });
+        peer.on("error",backup);
+      }catch(e){backup()}
     }catch(e){fail()}
   }
-  open.onclick=()=>{panel.hidden=false;clearTimeout(dismiss);if(!peer || peer.destroyed)start();else draw();$("rcClose").focus()};
+  open.onclick=()=>{panel.hidden=false;clearTimeout(dismiss);if(!url)start();else draw();$("rcClose").focus()};
   $("rcClose").onclick=()=>{panel.hidden=true;if(!link)disconnect()};
-  $("rcEnd").onclick=()=>{if(!peer)start();else{disconnect();panel.hidden=true}};
+  $("rcEnd").onclick=()=>{if(!url)start();else{disconnect();panel.hidden=true}};
   panel.onclick=e=>{if(e.target===panel)$("rcClose").click()};
   document.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;

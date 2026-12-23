@@ -81,6 +81,7 @@ article .line{font-size:19px;margin-bottom:10px}#close{flex:0 0 46px}
 <button id="end" hidden>Отключить пульт</button>
 </main>
 <div id="sheet" hidden><article role="dialog" aria-modal="true"><div class="line"><span id="heading"></span><button id="close" aria-label="Закрыть">✕</button></div><div id="options"></div></article></div>
+<script src="./relay.js?v=1"></script>
 <script src="./vendor/peer.min.js"></script>
 <script>
 "use strict";
@@ -91,9 +92,9 @@ try{
   if(session)sessionStorage.setItem("jtv",session);
   else session=sessionStorage.getItem("jtv")||"";
 }catch(e){}
-const valid=/^jtv-[0-9a-f]{32}\.[0-9a-f]{32}$/.test(session);
-const [tv,secret]=session.split(".");
-let peer,conn,state,last=0,started=0,attempt=0,retryID,version=0,drag=false,ended=false;
+const valid=/^jtv-[0-9a-f]{32}\.[0-9a-f]{32}(?:\.[0-9a-f]{32}\.[0-9a-f]{32})?$/.test(session);
+const [tv,secret,room,key]=session.split(".");
+let relay,backupTimer,helloTimer,peer,conn,state,last=0,started=0,attempt=0,retryID,version=0,drag=false,ended=false;
 const instructions="На компьютере откройте Julechkin-TV, нажмите «Пульт» или клавишу P. Отсканируйте QR-код камерой телефона.";
 const send=(cmd,value)=>{if(conn?.open && state)conn.send({cmd,value})};
 function idle(message,retry){
@@ -109,7 +110,7 @@ function clock(t){return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}
 function display(m){
   last=Date.now();attempt=0;state=m;
   document.body.classList.add("online");
-  $("status").textContent="Подключено";
+  $("status").textContent=conn===relay?"Подключено · резерв":"Подключено";
   $("hint").hidden=true;$("controls").hidden=false;
   $("mode").textContent=!m.live?"ОЖИДАНИЕ":m.paused?"ПАУЗА":"В ЭФИРЕ";
   $("title").textContent=m.title||"Julechkin-TV";$("detail").textContent=m.detail;
@@ -165,7 +166,7 @@ $("vol").oninput=()=>{drag=true;$("level").textContent=$("vol").value+"%"};
 $("vol").onchange=()=>{send("volume",+$("vol").value);drag=false};
 $("vol").onpointercancel=()=>drag=false;
 function reset(){
-  version++;clearTimeout(retryID);peer?.destroy();peer=null;conn=null;last=0;
+  version++;clearTimeout(retryID);clearTimeout(backupTimer);clearInterval(helloTimer);relay?.close();relay=null;peer?.destroy();peer=null;conn=null;last=0;
 }
 function connect(){
   if(!valid||ended){idle("Нет подключения",false);return}
@@ -176,14 +177,7 @@ function connect(){
     reset();idle("Связь потеряна",true);
     if(++attempt<=3&&!document.hidden)retryID=setTimeout(connect,2000*attempt);
   };
-  try{
-    peer=new Peer("phone-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""));
-    peer.on("open",()=>{
-      if(v!==version||conn)return;
-      conn=peer.connect(tv,{label:"jtv1",reliable:true,serialization:"json"});
-      conn.on("open",()=>{if(v===version)conn.send({auth:secret})});
-      conn.on("close",lost);conn.on("error",lost);
-      conn.on("data",m=>{
+  function receive(m){
         if(ended||v!==version||!m)return;
         if(m.type==="state")display(m);
         if(m.type==="error"){sheet("Эфир");note(m.text)}
@@ -198,11 +192,52 @@ function connect(){
           if(m.movie[1])note(m.movie.join(" · "));
           $("options").scrollTop=Math.max(0,($("options").querySelector(".current")?.offsetTop||0)-$("options").offsetTop-80);
         }
+
+  }
+  let trying=false;
+  async function backup(){
+    if(v!==version||ended||state||trying)return;
+    if(!key || !window.jtvRelay){lost();return}
+    trying=true;
+    $("status").textContent="Запасное подключение…";
+    try{
+      const channel=await jtvRelay(room,key,false,(m,c)=>{
+        if(v!==version||ended||c!==relay)return;
+        if(m?.type==="bye" && conn===c){
+          ended=true;reset();idle("Отключено",false);$("end").hidden=true;return;
+        }
+        if(!state){
+          if(m?.type!=="state" || m.request!==channel.client)return;
+          clearInterval(helloTimer);
+          conn=c;
+          receive(m);
+          peer?.destroy();peer=null;
+        }else if(conn===c)receive(m);
+      },()=>{if(v===version&&state&&conn===relay)lost()});
+      if(v!==version||state||ended){channel.close();return}
+      relay=channel;
+      helloTimer=setInterval(()=>{if(!state&&channel.open)channel.send({hello:true,request:channel.client})},800);
+    }catch(e){if(!state&&!peer?.open)lost()}
+  }
+  backupTimer=setTimeout(backup,4000);
+  retryID=setTimeout(()=>{if(!state)lost()},21000);
+  try{
+    peer=new Peer("phone-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""));
+    peer.on("open",()=>{
+      if(v!==version||conn)return;
+      const direct=peer.connect(tv,{label:"jtv1",reliable:true,serialization:"json"});
+      conn=direct;
+      direct.on("open",()=>{if(v===version && conn===direct)direct.send({auth:secret})});
+      const closed=()=>{if(conn===direct && v===version){if(state)lost();else backup()}};
+      direct.on("close",closed);direct.on("error",closed);
+      direct.on("data",m=>{
+        if(conn!==direct||v!==version)return;
+        receive(m);
+        if(state){clearTimeout(backupTimer);clearInterval(helloTimer);relay?.close();relay=null}
       });
     });
-    peer.on("error",()=>{if(!conn?.open)lost()});
-    retryID=setTimeout(()=>{if(!state)lost()},16000);
-  }catch(e){lost()}
+    peer.on("error",backup);
+  }catch(e){backup()}
 }
 $("retry").onclick=()=>{attempt=0;connect()};
 $("end").onclick=()=>{

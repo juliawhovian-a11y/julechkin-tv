@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160e2c">
+<meta name="referrer" content="no-referrer">
+<title>Пульт · Julechkin-TV</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#44266b,#160e2c 76%);color:#fff;font:600 15px system-ui,-apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+main{margin:auto;width:min(100%,388px);border-radius:38px;background:linear-gradient(115deg,#473068,#2d2049 50%,#382552);border:1px solid #796199;padding:19px 19px 22px;box-shadow:0 10px 0 #130d22,0 24px 45px #090418a8,inset 0 2px 2px #fff2}
+header,.line,.meter,.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:0 3px 14px}header b{font-size:23px;letter-spacing:-1.4px;font-weight:1000;font-style:italic}em{color:#ffd340}
+#status{display:flex;gap:6px;align-items:center;font-size:12px;color:#d4c7e9;margin-top:3px}
+#status:before{content:"";width:8px;height:8px;border-radius:100%;background:#fca54a}
+.online #status:before{background:#69ebae;box-shadow:0 0 10px #68ffa8}
+button{appearance:none;cursor:pointer;touch-action:manipulation;font:inherit;color:inherit;background:linear-gradient(#614982,#4a356b);border:1px solid #ffffff26;border-radius:17px;box-shadow:0 4px 0 #160e29,inset 0 2px 0 #ffffff14;min-height:48px;padding:10px}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #130f24}
+button:disabled{opacity:.45;cursor:default}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#power{width:50px;height:50px;border-radius:50%;background:linear-gradient(#ff6369,#d62b49);box-shadow:0 4px 0 #571930,inset 0 2px 0 #ffffff45}
+#screen{position:relative;overflow:hidden;background:repeating-linear-gradient(#0000 0 3px,#12143422 3px 4px),linear-gradient(135deg,#193740,#0d1d30);border-radius:20px;border:3px solid #170f29;box-shadow:inset 0 3px 15px #0009,0 1px 0 #ffffff45;padding:15px;color:#9cf5d6}
+.top{font:bold 11px ui-monospace,monospace;letter-spacing:1.45px;color:#69e4bc}
+#title{font-size:clamp(19px,5.7vw,24px);line-height:1.13;letter-spacing:-.5px;color:#eafff6;margin:12px 0 6px;font-weight:850;overflow-wrap:anywhere}
+#detail,#next{font-size:13px;line-height:1.32;font-weight:550;overflow-wrap:anywhere}
+#next{color:#b5cacc;border-top:1px solid #ffffff25;padding-top:9px;margin-top:10px}
+#track{height:4px;border-radius:6px;background:#ffffff20;margin-top:11px;overflow:hidden}
+#track i{display:block;background:#80edc2;height:100%;width:0}
+#hint{line-height:1.5;text-align:center;color:#e3d8ff;margin-top:16px;font-weight:500}
+#hint button{display:block;margin:16px auto 0}
+#controls{margin-top:17px}
+.meter{font-size:11px;letter-spacing:1.5px;color:#cfbae7;padding:0 4px}
+#level{color:white;font-variant-numeric:tabular-nums}
+#vol{width:100%;margin:0;accent-color:#ffcf37;height:38px;cursor:pointer}
+.line>*{flex:1}
+.line button{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px}
+#mute[aria-pressed=true]{color:#ffdf61}
+#transport{display:grid;grid-template-columns:1fr 100px 1fr;gap:10px;margin:19px 0;align-items:center}
+#transport button:not(#play),#bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;gap:6px;line-height:1.1;min-height:75px}
+#play{border-radius:50%;width:98px;height:98px;background:linear-gradient(145deg,#ffea76,#ffa821);border:4px solid #2b1d46;box-shadow:0 4px 0 #140d22,0 0 0 2px #9778be,inset 0 3px 0 #fff8;color:#261744}
+#play svg{width:43px;height:43px;fill:currentColor;stroke:none}
+#bottom button{min-height:63px;background:linear-gradient(#41335e,#372752)}
+#bottom button:first-child svg{color:#90eacb}#bottom button:last-child svg{color:#ffcf41}
+#end{margin:20px auto 0;display:block;box-shadow:none;background:none;border:0;color:#c5afd9;font-size:13px;min-height:40px}
+#sheet{position:fixed;inset:0;background:#0c041acc;z-index:5;padding:16px;display:flex;align-items:center;justify-content:center}
+article{border-radius:28px;padding:20px;width:min(100%,410px);max-height:83vh;background:#312048;box-shadow:0 14px 48px #0009;display:flex;flex-direction:column}
+article .line{font-size:19px;margin-bottom:10px}#close{flex:0 0 46px}
+#options{position:relative;overflow:auto;padding:2px 2px 9px}
+#options button{width:100%;text-align:left;margin:5px 0;padding:12px 14px;font-size:14px}
+#options b{color:#ffda5b;margin-right:10px}#options .current{outline:2px solid #69ebae}
+#options p{color:#ddceec;font-weight:500;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:355px){main{padding:14px}#transport{grid-template-columns:1fr 80px 1fr}#play{width:78px;height:78px}button{padding:7px}}
+</style></head>
+<body>
+<main>
+<header><div><b>Julechkin<em>-TV</em></b><div id="status" role="status">Подключение…</div></div>
+<button id="power" aria-label="Включить или выключить эфир" disabled><svg viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg></button></header>
+<div id="screen">
+<div class="top"><span id="mode">ПУЛЬТ</span><span id="time"></span></div>
+<div id="title">Привет!</div>
+<div id="detail">Ждём связи с компьютером</div>
+<div id="track" hidden><i></i></div><div id="next" hidden></div>
+</div>
+<div id="hint"><span id="help"></span><button id="retry" hidden>Подключиться снова</button></div>
+<div id="controls" hidden>
+<div class="meter"><label for="vol">ГРОМКОСТЬ</label><span id="level">100%</span></div>
+<input type="range" id="vol" min="0" max="100" step="1">
+<div class="line"><button id="minus" aria-label="Тише"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button><button id="mute" aria-label="Выключить звук"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM17 9l5 6m0-6-5 6"/></svg></button><button id="plus" aria-label="Громче"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button></div>
+<div id="transport">
+<button id="block"><svg viewBox="0 0 24 24"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg>Следующая<br>передача</button>
+<button id="play" aria-label="Пауза"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+<button id="skip"><svg viewBox="0 0 24 24"><path d="M5 5l11 7-11 7zM19 5v14"/></svg><span id="skipLabel">Следующая серия</span></button>
+</div>
+<div id="bottom" class="line">
+<button id="guide"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg>Программа</button>
+<button id="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.1"/></svg>Инфо на ТВ</button>
+<button id="sleep"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12Z"/></svg><span id="timer">Таймер</span></button>
+</div></div>
+<button id="end" hidden>Отключить пульт</button>
+</main>
+<div id="sheet" hidden><article role="dialog" aria-modal="true"><div class="line"><span id="heading"></span><button id="close" aria-label="Закрыть">✕</button></div><div id="options"></div></article></div>
+<script src="./vendor/peer.min.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let session=location.hash.slice(1);
+if(session) history.replaceState(null,"",location.pathname);
+try{
+  if(session)sessionStorage.setItem("jtv",session);
+  else session=sessionStorage.getItem("jtv")||"";
+}catch(e){}
+const valid=/^jtv-[0-9a-f]{32}\.[0-9a-f]{32}$/.test(session);
+const [tv,secret]=session.split(".");
+let peer,conn,state,last=0,started=0,attempt=0,retryID,version=0,drag=false,ended=false;
+const instructions="На компьютере откройте Julechkin-TV, нажмите «Пульт» или клавишу P. Отсканируйте QR-код камерой телефона.";
+const send=(cmd,value)=>{if(conn?.open && state)conn.send({cmd,value})};
+function idle(message,retry){
+  state=null;document.body.classList.remove("online");
+  $("controls").hidden=true;$("power").disabled=true;$("hint").hidden=false;
+  $("status").textContent=message;$("mode").textContent="ПУЛЬТ";$("time").textContent="";
+  $("next").hidden=$("track").hidden=$("sheet").hidden=true;
+  $("title").textContent="Julechkin-TV";$("detail").textContent="Пульт для компьютера";
+  $("retry").hidden=!retry;
+  $("help").textContent=retry?"Проверьте, что вкладка с эфиром открыта. Подключитесь к одной сети Wi-Fi. Если страницу на компьютере обновили, отсканируйте новый код.":instructions;
+}
+function clock(t){return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}
+function display(m){
+  last=Date.now();attempt=0;state=m;
+  document.body.classList.add("online");
+  $("status").textContent="Подключено";
+  $("hint").hidden=true;$("controls").hidden=false;
+  $("mode").textContent=!m.live?"ОЖИДАНИЕ":m.paused?"ПАУЗА":"В ЭФИРЕ";
+  $("title").textContent=m.title||"Julechkin-TV";$("detail").textContent=m.detail;
+  $("time").textContent=m.d?clock(m.t)+" / "+clock(m.d):"";
+  $("track").hidden=!m.d;$("track").firstChild.style.width=(m.d?Math.min(100,100*m.t/m.d):0)+"%";
+  $("next").hidden=!m.live||!m.next;$("next").textContent="Далее · "+m.next;
+  $("power").disabled=!m.live&&!m.ready;
+  $("skipLabel").textContent=m.skip?"Пропустить":"Следующая серия";
+  $("symbol").setAttribute("d",m.paused||!m.live?"M6 3L21 12L6 21Z":"M6 4h4v16H6zM14 4h4v16h-4z");
+  $("play").ariaLabel=m.paused||!m.live?"Воспроизвести":"Пауза";
+  $("play").disabled=m.live?!m.media:!m.ready;
+  for(const key of ["info","skip","sleep","block"])$(key).disabled=!m.live;
+  $("timer").textContent=m.remaining?m.remaining+" мин":"Таймер";
+  $("mute").setAttribute("aria-pressed",String(m.muted));
+  $("mute").ariaLabel=m.muted?"Включить звук":"Выключить звук";
+  if(!drag){
+    $("vol").value=m.volume;
+    $("level").textContent=m.muted?"Без звука":m.volume+"%";
+  }
+}
+function sheet(title){
+  $("heading").textContent=title;$("options").replaceChildren();$("sheet").hidden=false;
+}
+function option(text,cb,time){
+  const b=document.createElement("button");
+  if(time){const t=document.createElement("b");t.textContent=time;b.append(t)}
+  b.append(document.createTextNode(text));
+  b.onclick=()=>{$("sheet").hidden=true;cb()};
+  $("options").append(b);return b;
+}
+function note(text){const p=document.createElement("p");p.textContent=text;$("options").append(p)}
+$("close").onclick=()=>$("sheet").hidden=true;
+$("sheet").onclick=e=>{if(e.target===$("sheet"))$("sheet").hidden=true};
+$("guide").onclick=()=>send("guide");
+$("sleep").onclick=()=>{
+  sheet("Таймер сна");
+  note("Эфир остановится на компьютере, даже если закрыть пульт.");
+  for(const m of [15,30,45,60,90,0])option(m?m+" мин":"Отменить таймер",()=>send("sleep",m));
+};
+$("power").onclick=()=>{
+  if(!state?.live)return send("start");
+  sheet("Выключить эфир?");
+  option("Выключить",()=>send("off"));option("Оставить включённым",()=>{});
+};
+$("play").onclick=()=>send(!state.live?"start":state.paused?"play":"pause");
+$("info").onclick=()=>send("info");
+$("block").onclick=()=>send("block");
+$("skip").onclick=()=>send("next");
+$("mute").onclick=()=>send("mute");
+$("minus").onclick=()=>send("volume",Math.max(0,+$("vol").value-10));
+$("plus").onclick=()=>send("volume",Math.min(100,+$("vol").value+10));
+$("vol").oninput=()=>{drag=true;$("level").textContent=$("vol").value+"%"};
+$("vol").onchange=()=>{send("volume",+$("vol").value);drag=false};
+$("vol").onpointercancel=()=>drag=false;
+function reset(){
+  version++;clearTimeout(retryID);peer?.destroy();peer=null;conn=null;last=0;
+}
+function connect(){
+  if(!valid||ended){idle("Нет подключения",false);return}
+  reset();started=Date.now();const v=version;
+  idle("Подключение…",false);$("end").hidden=false;
+  const lost=()=>{
+    if(ended||v!==version)return;
+    reset();idle("Связь потеряна",true);
+    if(++attempt<=3&&!document.hidden)retryID=setTimeout(connect,2000*attempt);
+  };
+  try{
+    peer=new Peer("phone-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""));
+    peer.on("open",()=>{
+      if(v!==version||conn)return;
+      conn=peer.connect(tv,{label:"jtv1",reliable:true,serialization:"json"});
+      conn.on("open",()=>{if(v===version)conn.send({auth:secret})});
+      conn.on("close",lost);conn.on("error",lost);
+      conn.on("data",m=>{
+        if(ended||v!==version||!m)return;
+        if(m.type==="state")display(m);
+        if(m.type==="error"){sheet("Эфир");note(m.text)}
+        if(m.type==="guide"&&state){
+          sheet("Программа · "+m.day);
+          note("Время по Минску. Нажмите передачу для переключения.");
+          for(const [time,name,ok,i] of m.rows){
+            const b=option(name,()=>send("select",i),time);
+            b.disabled=!ok||!state.live;
+            if(i===state.block && state.live)b.className="current";
+          }
+          if(m.movie[1])note(m.movie.join(" · "));
+          $("options").scrollTop=Math.max(0,($("options").querySelector(".current")?.offsetTop||0)-$("options").offsetTop-80);
+        }
+      });
+    });
+    peer.on("error",()=>{if(!conn?.open)lost()});
+    retryID=setTimeout(()=>{if(!state)lost()},16000);
+  }catch(e){lost()}
+}
+$("retry").onclick=()=>{attempt=0;connect()};
+$("end").onclick=()=>{
+  ended=true;send("unlink");setTimeout(reset,180);session="";try{sessionStorage.removeItem("jtv")}catch(e){}
+  idle("Отключено",false);$("end").hidden=true;
+};
+function check(){
+  if(document.hidden||!valid||ended)return;
+  if(state && Date.now()-last>11000){connect();return}
+  if(state)send("ping");
+}
+setInterval(check,4000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&valid&&!ended){attempt=0;if(!state)connect();else check()}});
+window.addEventListener("pageshow",e=>{if(e.persisted)connect()});
+connect();
+</script></body></html>

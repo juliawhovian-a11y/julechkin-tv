@@ -1851,15 +1851,24 @@ function pickBlockByClock(){
 
 // VK-плеер: VK иногда сбрасывает громкость при старте/переключении ролика.
 // Повторно выставляем максимум после инициализации и восстанавливаем звук при volumechange.
+// Управление звуком плееров и обеих дорожек перебивок.
+let tvLevel = 1, tvMuted = false, tvPlayer = null;
+function bindTVPlayer(p, token){ tvPlayer = {p, token}; }
+function applyTVSound(p){
+  if (tvMuted || !tvLevel){
+    try{p.setVolume(0);}catch(e){}
+    try{p.mute();}catch(e){}
+    return;
+  }
+  if (keepMuted) return;
+  try{p.setVolume(tvLevel);}catch(e){}
+  try{p.unmute();}catch(e){}
+}
 const volumeGuardPlayers = new WeakSet();
 let keepMuted = false;   // true, пока браузер заставил нас играть без звука
 
 function forceFullVolume(player){
-  const apply = () => {
-    if (keepMuted) return;
-    try { if (typeof player.setVolume === "function") player.setVolume(1); } catch(e) {}
-    try { if (typeof player.unmute === "function") player.unmute(); } catch(e) {}
-  };
+  const apply = () => applyTVSound(player);
 
   apply();
   // Команда сразу после создания плеера может прийти до полной инициализации аудио.
@@ -1878,7 +1887,7 @@ function forceFullVolume(player){
     player.on("volumechange", state => {
       const volume = state && Number(state.volume);
       const muted = state && (state.muted === true || state.muted === "true");
-      if (muted || (Number.isFinite(volume) && volume < 0.95)) reapply();
+      if (!keepMuted && (tvMuted ? !muted && volume > 0 : muted || (Number.isFinite(volume) && volume >= 0 && volume <= 1 && Math.abs(volume - tvLevel) > .03))) reapply();
     });
   } catch(e) {}
 }
@@ -2281,8 +2290,8 @@ function guardStart(p, token, opts){
   const restoreSound = () => {
     if (!alive()) return;
     keepMuted = false;
-    try { p.unmute(); } catch(e) {}
-    try { p.setVolume(1); } catch(e) {}
+    applyTVSound(p);
+    if (tvMuted || !tvLevel) return;
     setTimeout(() => {
       if (!alive()) return;
       let st = "", muted = false;
@@ -2540,6 +2549,7 @@ function startNext(userGesture = false){
   }
 
   function setupEpisodePlayer(p){
+    bindTVPlayer(p, token);
     forceFullVolume(p);
     p.on("inited", () => forceFullVolume(p));
     p.on("started", () => forceFullVolume(p));
@@ -3061,7 +3071,7 @@ function showAdVideo(done, special){
       audio.currentTime = 0;
       audio.loop = true;            // звук короче перебивки — повторяем до конца
       audio.muted = false;
-      audio.volume = 0.85;
+      audio.volume = tvMuted ? 0 : 0.85 * tvLevel;
       audio.loop = true;
       const started = audio.play();
       if (started && typeof started.catch === "function") {
@@ -3107,7 +3117,7 @@ function startBumperMusic(seconds){
   try {
     bumperMusicIdx = (bumperMusicIdx + 1) % BUMPER_MUSIC.files.length;
     a.src = BUMPER_MUSIC.files[bumperMusicIdx];
-    a.loop = true; a.muted = false; a.volume = BUMPER_MUSIC.volume; a.currentTime = 0;
+    a.loop = true; a.muted = false; a.volume = tvMuted ? 0 : BUMPER_MUSIC.volume * tvLevel; a.currentTime = 0;
     const p = a.play(); if (p && typeof p.catch === "function") p.catch(() => {});
     if (seconds) bumperMusicTimer = setTimeout(stopBumperMusic, Math.max(0, seconds * 1000 - BUMPER_MUSIC.fadeMs));
   } catch(e) {}
@@ -3263,6 +3273,7 @@ function playAdNow(tries = 0, retry = null){
     try{
       const p = VK.VideoPlayer(f);
       playerRef = p;
+      bindTVPlayer(p, token);
       forceFullVolume(p);
       guard = guardStart(p, token, {
         whenStarted: arm,
@@ -3388,6 +3399,7 @@ function playMovie(){
     if (token !== playToken) return;
     try{
       const p = VK.VideoPlayer(f);
+      bindTVPlayer(p, token);
       forceFullVolume(p);
       p.on("inited", () => forceFullVolume(p));
       p.on("started", () => forceFullVolume(p));
@@ -3594,17 +3606,19 @@ document.addEventListener("keydown", e => {
   else if (e.shiftKey && (k === "r" || k === "к")){ ptr = {}; store.set("ptr", ptr); alert("Прогресс серий сброшен."); }
 });
 
+let tvWakeLock;
 async function keepAwake(){
   try{
     if ("wakeLock" in navigator){
-      await navigator.wakeLock.request("screen");
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {});
-      });
+      tvWakeLock = await navigator.wakeLock.request("screen");
+      if (!document.body.classList.contains("live")) tvWakeLock.release();
     }
   }catch(e){}
 }
 
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && document.body.classList.contains("live")) keepAwake();
+});
 $("go").addEventListener("click", () => {
   try {   // «разблокируем» звук перебивок жестом пользователя (особенно важно для iPhone)
     const m = $("bumperMusic");
@@ -3668,8 +3682,10 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+<script src="./tv-remote.js?v=1"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="./viewer-counter.js?v=5"></script>
+
 </body>
 </html>

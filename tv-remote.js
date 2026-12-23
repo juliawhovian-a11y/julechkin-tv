@@ -163,10 +163,16 @@
     try{
       if(!window.qrcode)await load("./vendor/qr.js");
       if(version!==generation)return;
-      code=randomID();
-      const id="jtv-"+randomID(),room=randomID(),key=randomID();
+      // Пара «телевизор — пульт» постоянная: тогда ярлык пульта на домашнем экране телефона продолжает работать.
+      let pair=null;
+      try{pair=JSON.parse(localStorage.getItem("jtv-pair")||"null")}catch(e){}
+      if(!pair||![pair.id,pair.code,pair.room,pair.key].every(x=>typeof x==="string"&&/^[0-9a-f]{32}$/.test(x.replace(/^jtv-/,""))))
+        pair={id:"jtv-"+randomID(),code:randomID(),room:randomID(),key:randomID()};
+      try{localStorage.setItem("jtv-pair",JSON.stringify(pair))}catch(e){}
+      code=pair.code;
+      const id=pair.id,room=pair.room,key=pair.key;
       clearTimeout(timeout);
-      url=new URL("remote.html?v=5",location.href).href+"#"+[id,code,room,key].join(".");
+      url=new URL("remote.html?v=6",location.href).href+"#"+[id,code,room,key].join(".");
       $("rcEnd").textContent="Отключить";
       draw();
       let connecting=false;
@@ -221,6 +227,8 @@
       try{
         if(!window.Peer)await load("./vendor/peer.min.js");
         if(version!==generation)return;
+        let peerTries=0;
+        const makePeer=()=>{
         peer=new Peer(id);
         peer.on("connection",c=>{
           if(version!==generation||c.label!=="jtv1"){c.close();return}
@@ -234,7 +242,16 @@
           c.on("close",()=>dropped(c));
           c.on("error",()=>c.close());
         });
-        peer.on("error",backup);
+        peer.on("error",e=>{
+          backup();
+          // прошлая вкладка ещё числится на сервере: пробуем занять тот же адрес чуть позже
+          if(e?.type==="unavailable-id" && peerTries++<6){
+            const mine=peer;
+            setTimeout(()=>{if(version===generation&&peer===mine&&!mine.open){try{mine.destroy()}catch(x){}makePeer()}},7000);
+          }
+        });
+        };
+        makePeer();
       }catch(e){backup()}
     }catch(e){fail()}
   }

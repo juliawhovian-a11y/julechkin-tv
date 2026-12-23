@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#160e2c">
 <meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Пульт TV">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <title>Пульт · Julechkin-TV</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -86,12 +91,13 @@ article .line{font-size:19px;margin-bottom:10px}#close{flex:0 0 46px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
+// Ссылка с ключом остаётся в адресе (так ярлык на домашнем экране запоминает пульт) и сохраняется на телефоне.
 let session=location.hash.slice(1);
-if(session) history.replaceState(null,"",location.pathname+location.search);
 try{
-  if(session)sessionStorage.setItem("jtv",session);
-  else session=sessionStorage.getItem("jtv")||"";
+  if(session){sessionStorage.setItem("jtv",session);localStorage.setItem("jtv",session)}
+  else session=sessionStorage.getItem("jtv")||localStorage.getItem("jtv")||"";
 }catch(e){}
+if(session && !location.hash) try{history.replaceState(null,"",location.pathname+location.search+"#"+session)}catch(e){}
 const valid=/^jtv-[0-9a-f]{32}\.[0-9a-f]{32}(?:\.[0-9a-f]{32}\.[0-9a-f]{32})?$/.test(session);
 const [tv,secret,room,key]=session.split(".");
 let relay,backupTimer,helloTimer,peer,conn,state,last=0,started=0,attempt=0,retryID,version=0,drag=false,ended=false;
@@ -263,7 +269,7 @@ function connect(){
 }
 $("retry").onclick=()=>{attempt=0;connect()};
 $("end").onclick=()=>{
-  ended=true;send("unlink");setTimeout(reset,180);session="";try{sessionStorage.removeItem("jtv")}catch(e){}
+  ended=true;send("unlink");setTimeout(reset,180);session="";try{sessionStorage.removeItem("jtv");localStorage.removeItem("jtv");history.replaceState(null,"",location.pathname+location.search)}catch(e){}
   idle("Отключено",false);$("end").hidden=true;
 };
 function check(waking=false){

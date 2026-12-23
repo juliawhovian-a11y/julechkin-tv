@@ -139,8 +139,11 @@
     if(oldRelay && link===oldRelay){
       oldRelay.send({type:"bye"});setTimeout(()=>oldRelay.close(),350);
     }else oldRelay?.close();clearTimeout(dismiss);
+    const notify=link && link!==oldRelay && link.open;
+    if(notify)send({type:"bye"});
     const prev=peer;peer=null;link=null;code="";url="";
-    prev?.destroy();qr.replaceChildren();open.classList.remove("linked");
+    if(notify)setTimeout(()=>prev?.destroy(),250);else prev?.destroy();
+    qr.replaceChildren();open.classList.remove("linked");
   }
   function load(src){
     return new Promise((ok,no)=>{
@@ -163,7 +166,7 @@
       code=randomID();
       const id="jtv-"+randomID(),room=randomID(),key=randomID();
       clearTimeout(timeout);
-      url=new URL("remote.html?v=2",location.href).href+"#"+[id,code,room,key].join(".");
+      url=new URL("remote.html?v=3",location.href).href+"#"+[id,code,room,key].join(".");
       $("rcEnd").textContent="Отключить";
       draw();
       let connecting=false;
@@ -206,7 +209,7 @@
       }
       relayTimer=setTimeout(backup,4500);
       pulse=setInterval(()=>{
-        if(link && Date.now()-lastSeen>25000){
+        if(link && Date.now()-lastSeen>180000){
           const old=link;
           if(old!==relay)old.close();
           dropped(old);
@@ -223,6 +226,7 @@
           if(version!==generation||c.label!=="jtv1"){c.close();return}
           const wait=setTimeout(()=>{if(link!==c)c.close()},8000);
           c.on("data",m=>{
+            if(version!==generation)return;
             if(link===relay && relay && Date.now()-lastSeen<3000){c.close();return}
             if(link!==c && (!code||m?.auth!==code)){c.close();return}
             clearTimeout(wait);accept(c,m,m?.auth===code);

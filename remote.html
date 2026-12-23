@@ -87,7 +87,7 @@ article .line{font-size:19px;margin-bottom:10px}#close{flex:0 0 46px}
 "use strict";
 const $=id=>document.getElementById(id);
 let session=location.hash.slice(1);
-if(session) history.replaceState(null,"",location.pathname);
+if(session) history.replaceState(null,"",location.pathname+location.search);
 try{
   if(session)sessionStorage.setItem("jtv",session);
   else session=sessionStorage.getItem("jtv")||"";
@@ -109,6 +109,8 @@ function idle(message,retry){
 function clock(t){return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}
 function display(m){
   last=Date.now();attempt=0;state=m;
+  clearTimeout(wakeTimer);paired=true;preferRelay=conn===relay;
+  $("controls").inert=false;
   document.body.classList.add("online");
   $("status").textContent=conn===relay?"Подключено · резерв":"Подключено";
   $("hint").hidden=true;$("controls").hidden=false;
@@ -165,20 +167,37 @@ $("plus").onclick=()=>send("volume",Math.min(100,+$("vol").value+10));
 $("vol").oninput=()=>{drag=true;$("level").textContent=$("vol").value+"%"};
 $("vol").onchange=()=>{send("volume",+$("vol").value);drag=false};
 $("vol").onpointercancel=()=>drag=false;
+let paired=false,preferRelay=false,wakeTimer;
+function restoring(){
+  if(!paired)return;
+  document.body.classList.remove("online");
+  $("status").textContent="Восстанавливаем связь…";
+  if(attempt){
+    $("hint").hidden=false;
+    $("help").textContent="Пробуем подключиться автоматически. Если обновили эфир на компьютере, отсканируйте новый QR-код.";
+    $("retry").hidden=false;
+  }
+  $("controls").inert=true;$("power").disabled=true;
+  $("sheet").hidden=true;drag=false;
+}
 function reset(){
+  clearTimeout(wakeTimer);
   version++;clearTimeout(retryID);clearTimeout(backupTimer);clearInterval(helloTimer);relay?.close();relay=null;peer?.destroy();peer=null;conn=null;last=0;
 }
 function connect(){
   if(!valid||ended){idle("Нет подключения",false);return}
   reset();started=Date.now();const v=version;
-  idle("Подключение…",false);$("end").hidden=false;
+  if(paired)restoring();else idle("Подключение…",false);$("end").hidden=false;
   const lost=()=>{
     if(ended||v!==version)return;
-    reset();idle("Связь потеряна",true);
-    if(++attempt<=3&&!document.hidden)retryID=setTimeout(connect,2000*attempt);
+    reset();if(paired)restoring();else idle("Связь потеряна",true);
+    if(!document.hidden)retryID=setTimeout(connect,Math.min(15000,1000*++attempt));
   };
   function receive(m){
         if(ended||v!==version||!m)return;
+        if(m.type==="bye"){
+          ended=true;reset();idle("Отключено",false);$("end").hidden=true;return;
+        }
         if(m.type==="state")display(m);
         if(m.type==="error"){sheet("Эфир");note(m.text)}
         if(m.type==="guide"&&state){
@@ -203,9 +222,7 @@ function connect(){
     try{
       const channel=await jtvRelay(room,key,false,(m,c)=>{
         if(v!==version||ended||c!==relay)return;
-        if(m?.type==="bye" && conn===c){
-          ended=true;reset();idle("Отключено",false);$("end").hidden=true;return;
-        }
+        if(m?.type==="bye" && conn===c)return receive(m);
         if(!state){
           if(m?.type!=="state" || m.request!==channel.client)return;
           clearInterval(helloTimer);
@@ -213,13 +230,13 @@ function connect(){
           receive(m);
           peer?.destroy();peer=null;
         }else if(conn===c)receive(m);
-      },()=>{if(v===version&&state&&conn===relay)lost()});
+      },()=>{if(v===version&&state&&conn===relay)restoring()});
       if(v!==version||state||ended){channel.close();return}
       relay=channel;
       helloTimer=setInterval(()=>{if(!state&&channel.open)channel.send({hello:true,request:channel.client})},800);
     }catch(e){if(!state&&!peer?.open)lost()}
   }
-  backupTimer=setTimeout(backup,4000);
+  backupTimer=setTimeout(backup,preferRelay?0:4000);
   retryID=setTimeout(()=>{if(!state)lost()},21000);
   try{
     peer=new Peer("phone-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""));
@@ -228,12 +245,12 @@ function connect(){
       const direct=peer.connect(tv,{label:"jtv1",reliable:true,serialization:"json"});
       conn=direct;
       direct.on("open",()=>{if(v===version && conn===direct)direct.send({auth:secret})});
-      const closed=()=>{if(conn===direct && v===version){if(state)lost();else backup()}};
+      const closed=()=>{if(conn===direct && v===version){if(state){preferRelay=!!key;lost()}else backup()}};
       direct.on("close",closed);direct.on("error",closed);
       direct.on("data",m=>{
         if(conn!==direct||v!==version)return;
         receive(m);
-        if(state){clearTimeout(backupTimer);clearInterval(helloTimer);relay?.close();relay=null}
+        if(v===version&&state){clearTimeout(backupTimer);clearInterval(helloTimer);relay?.close();relay=null}
       });
     });
     peer.on("error",backup);
@@ -244,13 +261,31 @@ $("end").onclick=()=>{
   ended=true;send("unlink");setTimeout(reset,180);session="";try{sessionStorage.removeItem("jtv")}catch(e){}
   idle("Отключено",false);$("end").hidden=true;
 };
-function check(){
+function check(waking=false){
   if(document.hidden||!valid||ended)return;
-  if(state && Date.now()-last>11000){connect();return}
-  if(state)send("ping");
+  if(!state){
+    if(waking && (!started || Date.now()-started>10000 || !peer&&!relay))connect();
+    return;
+  }
+  const age=Date.now()-last;
+  if(waking && age>8000){
+    clearTimeout(wakeTimer);
+    wakeTimer=setTimeout(()=>{
+      wakeTimer=null;
+      if(!document.hidden && !ended && state)connect();
+    },5500);
+  }
+  if(age>30000 && !wakeTimer){connect();return}
+  if(age>9000 || !conn?.open)restoring();
+  // Re-register an existing relay session after iOS suspends the tab.
+  if(conn===relay && relay?.open && (waking || age>5500)){
+    relay.send({hello:true,request:relay.client});
+  }else send("ping");
 }
-setInterval(check,4000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&valid&&!ended){attempt=0;if(!state)connect();else check()}});
-window.addEventListener("pageshow",e=>{if(e.persisted)connect()});
+setInterval(()=>check(),3000);
+const resume=()=>check(true);
+document.addEventListener("visibilitychange",resume);
+window.addEventListener("online",resume);
+window.addEventListener("pageshow",e=>{if(e.persisted)resume()});
 connect();
 </script></body></html>

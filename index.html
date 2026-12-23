@@ -810,6 +810,23 @@ SHOWS["Рик и Морти"] = [
     ])
   ];
 
+SHOWS["Люди Икс"] = chapterSeries("video-126678864_456242368", [
+  ["00:00:00", "01x01 Ночь стражников: Часть 1"],
+  ["00:21:16", "01x02 Ночь стражников: Часть 2"],
+  ["00:42:33", "01x03 Атака Магнето"],
+  ["01:03:52", "01x04 Смертельный союз"],
+  ["01:25:00", "01x05 В плену сердец"],
+  ["01:46:16", "01x06 Ледяная месть"],
+  ["02:07:34", "01x07 Остров рабов"],
+  ["02:28:51", "01x08 Несокрушимый Джаггернаут"],
+  ["02:50:10", "01x09 Лекарство"],
+  ["03:11:28", "01x10 Приближение Апокалипсиса"],
+  ["03:32:47", "01x11 Тёмные дни будущего: Часть 1"],
+  ["03:54:06", "01x12 Тёмные дни будущего: Часть 2"],
+  ["04:15:24", "01x13 Окончательное решение"]
+]);
+SHOWS["Люди Икс"][12].end = toSec("4:36:41");
+
 const HIMYM = "Как я встретил вашу маму";
 SHOWS[HIMYM] = chapterSeries("video-241119172_456239063", [
   ["0:00:00", "01x01 Пилот"],
@@ -1093,6 +1110,12 @@ function makeTodayGrid(){
   if (sitcom && slot){
     [sitcom.time, slot.time] = [slot.time, sitcom.time];
     if (["tuesday", "thursday", "saturday"].includes(day)) sitcom.show = HIMYM;
+  }
+  const spider = grid.find(item => item.show === "Человек-паук");
+  const heroes = grid.find(item => item.time === "19:30");
+  if (spider && heroes){
+    [spider.time, heroes.time] = [heroes.time, spider.time];
+    if (["tuesday", "thursday", "saturday"].includes(day)) spider.show = "Люди Икс";
   }
   return grid.sort((a, b) => a.time.localeCompare(b.time));
 }

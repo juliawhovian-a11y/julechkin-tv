@@ -1179,8 +1179,14 @@ const ADS = {
   targetSeconds: 150,
   maxSeconds: 240,
   // Целые рекламные блоки: играются от начала до конца, без нарезки.
-  blocks: [
+  newYearBlocks: [
     "https://vkvideo.ru/video-235607481_456239082",
+    "https://vkvideo.ru/video-222101305_456239242",
+    "https://vkvideo.ru/video-26865540_456239556",
+    "https://vkvideo.ru/video-86858691_456239262",
+    "https://vkvideo.ru/video-182437809_456244753"
+  ],
+  blocks: [
     "https://vkvideo.ru/video-227268794_456239618",
     "https://vkvideo.ru/video-196880743_456239108",
     "https://vkvideo.ru/video-213803720_456239249",
@@ -2515,12 +2521,17 @@ function buildAdSegments(){
 
 // Целые рекламные блоки: играем от начала до конца, длину не знаем — ждём событие «ended».
 function buildAdBlocks(){
-  return (ADS.blocks || []).map(parseVk).filter(Boolean)
-    .map(v => ({ v, start: 0, dur: ADS.blockMaxSeconds || 600, whole: true }));
+  const blocks = (urls, newYear) => urls.map(parseVk).filter(Boolean)
+    .map(v => ({ v, start: 0, dur: ADS.blockMaxSeconds || 600, whole: true, newYear }));
+  return blocks(ADS.blocks, false).concat(blocks(ADS.newYearBlocks, true));
 }
 
 let adBag = [];
+function isNewYearSeason(date){
+  return date >= "2026-12-23" && date <= "2027-01-10";
+}
 function adAvailable(seg){
+  if (seg.newYear && !isNewYearSeason(minskDateKey())) return false;
   const b = badList()[vidKey(seg)];
   return !b || Date.now() - b.t >= PLAYBACK.badTtlHours * 3600e3;
 }
@@ -2714,7 +2725,7 @@ function winterSnow(near){
 let winterArt;
 function decorateBreak(panel){
   const date = minskDateKey();
-  const active = date >= "2026-12-23" && date <= "2027-01-10";
+  const active = isNewYearSeason(date);
   panel.classList.toggle("festive",active);
   const ticker = panel.querySelector(".bc-ticker-text");
   if (!active){

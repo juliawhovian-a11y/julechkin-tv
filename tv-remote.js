@@ -166,7 +166,7 @@
       code=randomID();
       const id="jtv-"+randomID(),room=randomID(),key=randomID();
       clearTimeout(timeout);
-      url=new URL("remote.html?v=3",location.href).href+"#"+[id,code,room,key].join(".");
+      url=new URL("remote.html?v=5",location.href).href+"#"+[id,code,room,key].join(".");
       $("rcEnd").textContent="Отключить";
       draw();
       let connecting=false;
@@ -194,7 +194,7 @@
         if(version!==generation||link||relay||connecting)return;
         connecting=true;
         try{
-          if(!window.jtvRelay)await load("./relay.js?v=1");
+          if(!window.jtvRelay)await load("./relay.js?v=2");
           if(version!==generation||link)return;
           const channel=await jtvRelay(room,key,true,(m,c)=>{
             if(c===relay && (!link || link===c))accept(c,m,m?.hello===true);

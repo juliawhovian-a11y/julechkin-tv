@@ -3676,13 +3676,13 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=39', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=41', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });
 }
 </script>
-<script src="./tv-remote.js?v=3"></script>
+<script src="./tv-remote.js?v=5"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="./viewer-counter.js?v=5"></script>

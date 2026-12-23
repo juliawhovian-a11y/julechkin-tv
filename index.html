@@ -299,6 +299,16 @@
   #weatherBreak.on .wx-row{animation:bkIn .55s ease-out both}
   #weatherBreak.on .wx-row:nth-child(2){animation-delay:.16s}
   #weatherBreak.on .wx-row:nth-child(3){animation-delay:.32s}
+  .wx-cat .wx-ushanka,.wx-cat .wx-shades,.wx-cat .wx-aloha,.wx-cat .wx-drip,
+  .wx-warm .wx-suit,.wx-sunny .wx-eyes{display:none}
+  .wx-freezing .wx-ushanka,.wx-sunny .wx-shades,.wx-warm .wx-aloha,.wx-windy .wx-drip{display:inline}
+  #weatherBreak.on .wx-windy .wx-drip{transform-origin:140px 170px;animation:wxSniff 3.7s ease-in-out infinite}
+  @keyframes wxSniff{
+    0%,100%{transform:scaleY(.2) rotate(-5deg)}
+    34%{transform:scaleY(.6) rotate(12deg)}
+    65%{transform:scaleY(.85) rotate(-8deg)}
+    87%{transform:scaleY(1) rotate(9deg)}
+  }
   #weatherBreak.on .wx-eyes{transform-origin:145px 129px;animation:wxBlink 4s infinite}
   #weatherBreak.on .wx-pointer{transform-origin:266px 244px;animation:wxPoint 4s ease-in-out infinite}
   #weatherBreak.on .wx-icon{animation:wxFloat 2.6s ease-in-out alternate infinite}
@@ -365,15 +375,34 @@
   <div class="wx-main">
     <section class="wx-host">
       <div class="wx-title">КОТО<span>ПОГОДА</span></div>
-      <svg viewBox="0 0 340 330" class="wx-cat" role="img" aria-label="Чёрный кот Валюша в пиджаке с указкой">
+      <svg viewBox="0 0 340 330" class="wx-cat" role="img" aria-label="Чёрный кот Валюша с указкой">
         <circle cx="147" cy="171" r="130" fill="#ffcd47"/>
         <path d="M29 222Q63 188 98 216T180 204T273 193Q235 321 110 292Z" fill="#ff9229"/>
         <g stroke="#210e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+          <g class="wx-suit">
           <path d="M48 308Q44 212 122 207L201 210Q224 213 237 247L255 232L283 265Q255 309 216 289L214 311Z" fill="#4193bf"/>
           <path d="M87 307L106 247L142 301L179 262L205 293L212 269L222 307" fill="#1b4c88" stroke="none"/>
           <path d="M100 218L140 309L179 217" fill="white"/>
           <path d="M121 232L140 253L159 232ZM140 253L125 292L141 310L155 293Z" fill="#f63853"/>
           <path d="M99 211L77 248L97 250L89 264L140 310L190 265L181 250L204 245L181 210L140 295Z" fill="#76ddec"/>
+          </g>
+          <g class="wx-aloha">
+            <defs>
+              <pattern id="wxFlowers" patternUnits="userSpaceOnUse" width="54" height="47" patternTransform="rotate(-17)">
+                <rect width="54" height="47" fill="#ed3852" stroke="none"/>
+                <path d="M1 36Q5 18 23 22Q18 36 1 36M32 34Q49 27 52 45Q38 45 32 34" fill="#34ddab" stroke="#065568" stroke-width="1.5"/>
+                <path d="M17 43L19 18" stroke="#ffe790" stroke-width="1.5"/>
+                <path d="M19 15C5 2 24 -5 24 10C33 -2 44 13 29 15C45 21 32 34 25 21C25 37 6 28 18 20C1 24 4 7 19 15" stroke="none" fill="#fff4c2"/>
+                <circle cx="23" cy="16" r="5" fill="#ffad19" stroke="none"/>
+              </pattern>
+            </defs>
+            <path d="M48 308Q44 212 122 207L201 210Q224 213 237 247L255 232L283 265Q255 309 216 289L214 311Z" fill="url(#wxFlowers)"/>
+            <path d="M104 211L142 269L179 210" fill="#171624" stroke-width="3"/>
+            <path d="M104 205L79 235L113 260L119 245L142 269L162 244L173 257L202 230L178 205L142 260Z" stroke-width="4" fill="#ff8063"/>
+            <path d="M142 267V303M216 289L208 268" stroke-width="4"/>
+            <circle cx="152" cy="276" r="4" fill="#fff" stroke-width="2"/>
+            <circle cx="152" cy="293" r="4" fill="#fff" stroke-width="2"/>
+          </g>
           <g stroke="#0b0915">
             <path d="M55 110L43 30Q42 14 56 21L115 60Q146 53 176 60L226 20Q239 11 239 29L234 108Q255 137 245 165Q229 204 178 214L172 225L166 220Q140 231 110 218L105 224L99 213Q55 202 43 165Q34 138 55 110Z" fill="#171624"/>
             <path d="M64 92L57 42L99 71Q78 77 64 92M192 71L226 41L221 92Q209 77 192 71" fill="#835562" stroke-width="4"/>
@@ -396,6 +425,24 @@
             <path d="M136 165Q145 162 154 165L145 173Z" fill="#655663" stroke-width="3"/>
             <path d="M145 173Q144 186 129 181M145 173Q147 186 161 181" fill="none" stroke-width="4"/>
             <path d="M105 171L22 158M104 180L29 196M186 171L268 158M184 180L263 196" stroke="#807888" stroke-width="2.6"/>
+          </g>
+          <g class="wx-ushanka" stroke="#27171b" stroke-width="5">
+            <path d="M44 76Q23 10 92 8L163 5Q245 1 244 59L240 81Z" fill="#654036"/>
+            <path d="M57 39Q66 4 142 13Q93 15 81 42M157 13Q216 5 227 43L207 37Q202 19 157 13" stroke="none" fill="#91654e"/>
+            <path d="M41 61Q23 66 27 102L21 117L28 116Q16 166 41 164Q62 167 58 129L64 103L73 74M229 57Q258 53 254 95L261 108L254 107Q265 153 245 156Q226 161 228 127L218 88Z" fill="#664337"/>
+            <path d="M35 101L34 137L41 131L42 150M247 99L247 128L242 122L240 141" fill="none" stroke="#aa7754" stroke-width="4"/>
+            <path d="M43 89Q25 74 33 54L27 48L39 47Q41 34 59 35L55 27L70 32Q84 22 109 27L119 21L123 26Q157 17 185 23L199 17L197 24Q228 21 240 39L251 38L246 47Q260 81 229 86L213 85L205 91L199 86Q131 87 92 96L86 91Q57 101 43 89Z" fill="#89583d"/>
+            <path d="M45 66L48 52L53 57L59 45L67 48L82 40L81 47L101 37M122 38L140 33L149 38L159 32L182 34M206 34L220 36L230 49" stroke="#bf8960" stroke-width="5" fill="none"/>
+            <path d="M45 77L58 85L68 75L71 84L89 77L95 83L108 74L114 80L135 69L146 77L159 71L164 76L177 68L185 75L207 70L213 76L236 68" fill="none" stroke="#543226" stroke-width="5"/>
+          </g>
+          <g class="wx-shades" stroke="#08091b">
+            <path d="M47 109Q91 102 129 108Q146 113 161 108Q204 102 244 109L241 120L234 123Q231 160 203 162Q165 166 157 133Q146 109 133 133Q126 165 90 162Q60 160 57 123L48 119Z" fill="#10152d"/>
+            <path d="M67 118Q85 115 119 117M171 118Q205 115 226 118" stroke="#5e648e" stroke-width="3"/>
+            <path d="M70 135L85 117H99L76 146ZM82 150L109 117H114L88 151ZM172 134L187 117H201L178 146ZM184 150L211 117H216L189 151Z" fill="#9ddff8" stroke="none"/>
+          </g>
+          <g class="wx-drip">
+            <path d="M137 170Q141 186 131 202C113 235 161 235 147 202Q140 188 143 170Z" stroke="#10405a" stroke-width="2.5" fill="#88eae6"/>
+            <path d="M136 201Q129 215 135 217" stroke="white" stroke-width="4" fill="none"/>
           </g>
           <g class="wx-pointer">
             <path d="M254 273L319 91" stroke-width="10"/><path d="M265 243L319 91" stroke="#fff4cb" stroke-width="4"/>
@@ -2730,6 +2777,13 @@ function wxComment(c){
   if (!c.is_day) return "Вечер. Самое время побегать по квартире.";
   return c.weather_code<=1 ? "Солнечное пятно на полу уже занято." : "Облачно. На всякий случай посплю.";
 }
+function dressValyusha(c){
+  const cat = $("weatherBreak").querySelector(".wx-cat");
+  cat.classList.toggle("wx-freezing", c.temperature_2m < 0);
+  cat.classList.toggle("wx-warm", c.temperature_2m > 5);
+  cat.classList.toggle("wx-windy", c.wind_speed_10m >= 9);
+  cat.classList.toggle("wx-sunny", c.is_day === 1 && c.weather_code <= 1);
+}
 function showWeather(done){
   const now=Date.now(), last=Number(store.get("lastWeatherBreak",0));
   if (!weatherData || now-weatherData.at>30*60000 || (now>=last && now-last<50*60000)) return false;
@@ -2746,6 +2800,7 @@ function showWeather(done){
       <div class="wx-city">${WX_CITIES[i]}</div><div class="wx-info">По ощущениям ${wxTemp(c.apparent_temperature)} · ${Math.round(c.wind_speed_10m)} м/с</div></div>
       <div class="wx-now">${wxIcon(c.weather_code,c.is_day)}${wxTemp(c.temperature_2m)}</div><div class="wx-days">${future}</div></div>`;
   }).join("");
+  dressValyusha(rows[0].current); // Санкт-Петербург
   $("wxJoke").textContent=wxComment(rows[0].current);
   fillClocks();
   clearTimeout(adSlateTimer);

@@ -276,6 +276,50 @@
   @media (prefers-reduced-motion:reduce){
     .bc.festive.on .bc-winter *{animation:none!important}
   }
+  #weatherBreak{z-index:42}
+  .wx-main{position:relative;z-index:2;flex:1;min-height:0;display:grid;grid-template-columns:31% 1fr;gap:3vw;align-items:center;padding:1vh 4vw 2vh}
+  .wx-host{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.5vh}
+  .wx-title{font:1000 min(3.7vw,6.5vh)/1 var(--display);letter-spacing:-.055em;text-shadow:0 .08em #451347;white-space:nowrap}
+  .wx-title span{color:var(--gold)}
+  .wx-cat{width:100%;height:min(27vw,46vh);overflow:visible}
+  #wxJoke{font-weight:750;font-size:min(1.65vw,3.5vh);line-height:1.2;text-wrap:balance;color:var(--cream);min-height:2.4em}
+  .wx-board{min-width:0}
+  #wxRows{display:grid;gap:1.6vh}
+  .wx-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:1vw;padding:2vh 1.6vw;border-radius:1.7vw;background:linear-gradient(115deg,#27135ee8,#140e3edb);border:1px solid #eadfff4a;box-shadow:0 .7vh #12082b66}
+  .wx-city{font-size:min(2.45vw,4.9vh);font-weight:900;line-height:1.2;letter-spacing:-.03em}
+  .wx-time,.wx-info,.wx-credit{font-size:min(1.22vw,2.7vh);font-weight:650;color:#decff9}
+  .wx-time{color:#8ffbea;letter-spacing:.08em}
+  .wx-info{margin-top:.45em}
+  .wx-now{display:flex;align-items:center;font:900 min(3.5vw,7vh)/1 var(--display);letter-spacing:-.04em;color:var(--gold)}
+  .wx-icon{width:min(5.4vw,10vh);height:auto;margin-right:.25vw}
+  .wx-days{display:flex;gap:.85vw;border-left:1px solid #ffffff40;padding-left:1vw;font-size:min(1.54vw,3.3vh);font-weight:800}
+  .wx-days div{text-align:center;min-width:2.8em}
+  .wx-days small{display:block;margin-bottom:.25em;font-size:.74em;color:#dacaf3;text-transform:uppercase}
+  .wx-credit{text-align:right;margin-top:1.6vh}
+  #weatherBreak.on .wx-row{animation:bkIn .55s ease-out both}
+  #weatherBreak.on .wx-row:nth-child(2){animation-delay:.16s}
+  #weatherBreak.on .wx-row:nth-child(3){animation-delay:.32s}
+  #weatherBreak.on .wx-eyes{transform-origin:145px 123px;animation:wxBlink 4s infinite}
+  #weatherBreak.on .wx-pointer{transform-origin:266px 244px;animation:wxPoint 4s ease-in-out infinite}
+  #weatherBreak.on .wx-icon{animation:wxFloat 2.6s ease-in-out alternate infinite}
+  @keyframes wxBlink{0%,58%,63%,100%{transform:scaleY(1)}60%{transform:scaleY(.05)}}
+  @keyframes wxPoint{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(11deg)}}
+  @keyframes wxFloat{to{transform:translateY(-6%)}}
+  @media(max-aspect-ratio:1/1){
+    .wx-main{grid-template-columns:1fr;grid-template-rows:32% auto;align-content:center;gap:3vh}
+    .wx-host{display:grid;grid-template-columns:34% 1fr;grid-template-rows:1fr 1fr;gap:1vh 3vw;height:100%}
+    .wx-cat{grid-column:1;grid-row:1/3;height:100%;min-height:0}
+    .wx-title{font-size:min(7vw,5vh);align-self:end}
+    #wxJoke{align-self:start;font-size:min(3.7vw,2.5vh)}
+    .wx-city{font-size:min(4.1vw,3.6vh)}
+    .wx-row{border-radius:3vw;padding:1.7vh 2.2vw}
+    .wx-info,.wx-time,.wx-credit{font-size:min(2.8vw,1.9vh)}
+    .wx-days{font-size:min(3.2vw,2.4vh);gap:.3vw}
+    .wx-now{font-size:min(4.8vw,4vh)}
+    .wx-icon{width:8vw}
+    #wxRows{gap:1.2vh}
+  }
+  @media(prefers-reduced-motion:reduce){#weatherBreak.on *{animation:none!important}}
 </style>
 
 </head>
@@ -314,6 +358,50 @@
     <div class="sub" id="nowSub"></div>
   </div>
   <div class="next" id="nextInfo"></div>
+</div>
+
+<div id="weatherBreak" class="bc" aria-hidden="true">
+  <header class="bc-top"><img class="bc-brand" data-logo alt=""><div class="bc-clock"><i></i><span></span></div></header>
+  <div class="wx-main">
+    <section class="wx-host">
+      <div class="wx-title">КОТО<span>ПОГОДА</span></div>
+      <svg viewBox="0 0 340 330" class="wx-cat" role="img" aria-label="Кот в пиджаке с указкой">
+        <circle cx="147" cy="171" r="130" fill="#ffcd47"/>
+        <path d="M29 222Q63 188 98 216T180 204T273 193Q235 321 110 292Z" fill="#ff9229"/>
+        <g stroke="#210e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M48 308Q44 212 122 207L201 210Q224 213 237 247L255 232L283 265Q255 309 216 289L214 311Z" fill="#4193bf"/>
+          <path d="M87 307L106 247L142 301L179 262L205 293L212 269L222 307" fill="#1b4c88" stroke="none"/>
+          <path d="M100 218L140 309L179 217" fill="white"/>
+          <path d="M121 232L140 253L159 232ZM140 253L125 292L141 310L155 293Z" fill="#f63853"/>
+          <path d="M99 211L77 248L97 250L89 264L140 310L190 265L181 250L204 245L181 210L140 295Z" fill="#76ddec"/>
+          <g fill="#ff9433">
+            <path d="M51 116L44 29Q43 13 58 21L119 60Q149 54 177 61L222 21Q237 10 238 30L239 109Q266 132 255 170Q242 225 142 225Q42 225 32 170Q26 143 51 116Z"/>
+            <path d="M63 89L58 44L93 67M201 68L223 43L221 89" stroke-width="4" fill="#ff6979"/>
+          </g>
+          <path d="M112 65L124 91L127 62M144 61L148 99L159 61M175 65L174 91L188 60M38 139L68 148L34 153M35 164L67 166L40 177M252 136L226 149L256 150M255 161L229 170L251 176" fill="#bb481e" stroke="none"/>
+          <path d="M77 177Q92 149 133 158L164 157Q210 145 219 179Q223 214 143 221Q76 215 77 177" fill="#fff1cb" stroke="none"/>
+          <g class="wx-eyes">
+            <path d="M74 122H132Q134 157 103 157T74 122M163 122H221Q221 157 192 157T163 122" fill="#fffbe5"/>
+            <path d="M113 126V139M201 126V139" stroke-width="13"/>
+          </g>
+          <path d="M64 120L133 124M162 124L231 120M139 161L155 161L147 168Z" fill="#271532"/>
+          <path d="M147 168Q146 186 126 182M147 168Q150 184 167 182M74 168L19 158M74 181L21 191M219 168L271 155M219 181L269 190" fill="none" stroke-width="4"/>
+          <g class="wx-pointer">
+            <path d="M254 273L319 91" stroke-width="10"/><path d="M265 243L319 91" stroke="#fff4cb" stroke-width="4"/>
+            <circle cx="319" cy="91" r="9" fill="#ff4657" stroke-width="4"/>
+            <path d="M247 242Q246 211 267 217Q287 215 287 232Q304 252 278 266Q256 267 247 242Z" fill="#ffab42"/>
+            <path d="M286 232L277 233M292 244L281 245" stroke-width="3"/>
+          </g>
+          <rect x="18" y="303" width="276" height="18" rx="9" fill="#ffdf77"/>
+          <path d="M66 302Q61 273 92 274Q124 272 124 302Z" fill="#ffaf46"/>
+          <path d="M86 291V300M104 291V300" stroke-width="3"/>
+        </g>
+      </svg>
+      <div id="wxJoke"></div>
+    </section>
+    <section class="wx-board"><div id="wxRows"></div><div class="wx-credit">Максимум на 3 дня · Данные Open-Meteo</div></section>
+  </div>
+  <footer class="bc-bottom"><div class="bc-progress"><i></i></div><div class="bc-ticker"><div class="bc-ticker-text"></div></div></footer>
 </div>
 
 <div id="adSlate" class="bc" aria-hidden="true">
@@ -355,7 +443,7 @@
   <div id="rows"></div>
   <div id="hint">
     Клавиши: <b>N</b> — следующая серия, <b>B</b> — следующий блок, <b>G</b> — программа, <b>H</b> — плашка,
-    <b>F</b> — полный экран, <b>Shift+R</b> — сбросить прогресс серий.
+    <b>F</b> — полный экран, <b>Shift+R</b> — сбросить прогресс серий.<br>Прогноз погоды — <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Open-Meteo</a>.
   </div>
 </div>
 
@@ -2583,7 +2671,89 @@ function nextViewerPhoto(){
   return Object.assign({}, VIEWER_TEXT, VIEWER_PHOTOS[viewerPhotoIdx]);
 }
 
+const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=59.94,55.78,37.77&longitude=30.32,27.94,-122.42&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,weather_code&wind_speed_unit=ms&timezone=auto&forecast_days=4";
+const WX_CITIES = ["Санкт-Петербург", "Верхнедвинск", "Сан-Франциско"];
+let weatherData = null, weatherBusy = false;
+async function refreshWeather(){
+  if (!window.AbortController || weatherBusy || document.hidden || (weatherData && Date.now()-weatherData.at < 14*60000)) return;
+  weatherBusy = true;
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 8500);
+  try{
+    const response = await fetch(WX_URL,{signal:controller.signal,credentials:"omit"});
+    if (!response.ok) return;
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== WX_CITIES.length) return;
+    if (rows.every(({current:c,daily:d,timezone})=>{
+      const local = nowIn(timezone);
+      return c && d && c.time.slice(0,10)===local.day && d.time[0]===local.day &&
+        Math.abs(toMin(c.time.slice(11,16))-local.mins)<60 &&
+        [c.temperature_2m,c.apparent_temperature,c.wind_speed_10m,c.weather_code,...[1,2,3].map(i=>d.temperature_2m_max[i])].every(Number.isFinite);
+    })) weatherData = {at:Date.now(),rows};
+  }catch(e){ console.warn("Погода временно недоступна",e); }
+  finally{ clearTimeout(timer); weatherBusy=false; }
+}
+function wxIcon(code,day){
+  const snow = (code>=71 && code<=77)||code===85||code===86;
+  const fog = code===45||code===48;
+  const rain = code>=51 && !snow;
+  const sun = day ? '<circle cx="32" cy="32" r="18" fill="#ffcf42" stroke="#fff6a0" stroke-width="3"/><path stroke="#ffcf42" stroke-width="4" stroke-linecap="round" d="M32 3v5M32 56v5M3 32h5M56 32h5M12 12l4 4M48 48l4 4M12 52l4-4M48 16l4-4"/>' : '<path fill="#ffe282" d="M40 6A26 26 0 1 0 58 42A24 24 0 0 1 40 6"/>';
+  const sky = !code ? sun : code<3 ? '<g transform="translate(19 0) scale(.68)">'+sun+'</g>' : "";
+  const cloud = code ? '<path fill="#d1e7ff" d="M16 45a12 12 0 1 1 0-24a17 17 0 0 1 32 3a11 11 0 1 1 2 21Z"/><path fill="#fff" d="M15 40a9 9 0 1 1 3-17a14 14 0 0 1 28 3a7 7 0 1 1 2 14Z"/>' : "";
+  const drops = code>=95 ? '<path fill="#ffcc37" d="M30 34H44L34 46H42L22 64L28 51H21Z"/>' :
+    snow ? '<path d="M17 50v8m-4-4h8m11 0v8m-4-4h8m11-8v8m-4-4h8" stroke="white" stroke-width="3"/>' :
+    rain || fog ? '<path d="'+(fog?'M11 51H51M20 58H45':'M18 50l-4 8M34 50l-4 8M50 50l-4 8')+'" stroke="#79e9ff" stroke-width="4" stroke-linecap="round"/>' : "";
+  return '<svg class="wx-icon" viewBox="0 0 64 64">'+sky+cloud+drops+'</svg>';
+}
+function wxTemp(value){
+  const n=Math.round(value);
+  return (n>0?"+":n<0?"−":"")+Math.abs(n)+"°";
+}
+function wxComment(c){
+  if (c.wind_speed_10m>=9) return "Уши прижать. Хвост держать по ветру.";
+  if (c.weather_code>=95) return "Громко. Я под диваном.";
+  if (c.weather_code>=71 && c.weather_code<=77 || [85,86].includes(c.weather_code)) return "На улице снег. За следы на нём я не отвечаю.";
+  if (c.weather_code>=51) return "Из дома выходить можно. Но лапы промокнут.";
+  if (c.temperature_2m<0) return "На батарее ожидается аншлаг.";
+  if (c.temperature_2m>25) return "Пол на кухне прохладный. Проверено.";
+  if (!c.is_day) return "Вечер. Самое время побегать по квартире.";
+  return c.weather_code<=1 ? "Солнечное пятно на полу уже занято." : "Облачно. На всякий случай посплю.";
+}
+function showWeather(done){
+  const now=Date.now(), last=Number(store.get("lastWeatherBreak",0));
+  if (!weatherData || now-weatherData.at>30*60000 || (now>=last && now-last<50*60000)) return false;
+  const rows=weatherData.rows;
+  if (rows.some(r=>r.daily.time[0]!==nowIn(r.timezone).day)) { weatherData=null; refreshWeather(); return false; }
+  const panel=$("weatherBreak");
+  $("wxRows").innerHTML=rows.map(({current:c,daily:d,timezone},i)=>{
+    const m=nowIn(timezone).mins;
+    const future=[1,2,3].map(k=>{
+      const day=new Date(d.time[k]+"T12:00:00Z").getUTCDay();
+      return '<div><small>'+["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][day]+'</small>'+wxTemp(d.temperature_2m_max[k])+'</div>';
+    }).join("");
+    return `<div class="wx-row"><div><div class="wx-time">${pad2(Math.floor(m/60))}:${pad2(m%60)}</div>
+      <div class="wx-city">${WX_CITIES[i]}</div><div class="wx-info">По ощущениям ${wxTemp(c.apparent_temperature)} · ${Math.round(c.wind_speed_10m)} м/с</div></div>
+      <div class="wx-now">${wxIcon(c.weather_code,c.is_day)}${wxTemp(c.temperature_2m)}</div><div class="wx-days">${future}</div></div>`;
+  }).join("");
+  $("wxJoke").textContent=wxComment(rows[0].current);
+  fillClocks();
+  clearTimeout(adSlateTimer);
+  document.body.classList.add("ad","slate-break");
+  restartPanel(panel,12);
+  startBumperMusic(12);
+  store.set("lastWeatherBreak",now);
+  adSlateTimer=setTimeout(()=>{
+    stopBumperMusic();
+    panel.classList.remove("on");
+    document.body.classList.remove("slate-break");
+    adSlateTimer=null;
+    done();
+  },12000);
+  return true;
+}
+
 function playAd(){
+  if (showWeather(() => playAdNow())) return;
   // Три типа фирменной перебивки: классическая заставка, стоп-моушен с котиками и «Фото наших телезрителей»
   const r = Math.random();
   if (r < 0.34) showAdSlate(() => playAdNow());
@@ -2906,6 +3076,7 @@ function hideAdIntros(){
   const slate = $("adSlate");
   const videoPanel = $("adVideoBreak");
   const audio = $("adCatsAudio");
+  $("weatherBreak").classList.remove("on");
   if (slate) slate.classList.remove("on");
   if (videoPanel) videoPanel.classList.remove("on");
   if (audio){
@@ -3393,6 +3564,9 @@ $("go").addEventListener("click", () => {
 });
 
 initBrand();
+refreshWeather();
+setInterval(refreshWeather, 15*60000);
+document.addEventListener("visibilitychange",refreshWeather);
 renderStartInfo();
 updateGuide();
 

@@ -168,6 +168,11 @@ $("vol").oninput=()=>{drag=true;$("level").textContent=$("vol").value+"%"};
 $("vol").onchange=()=>{send("volume",+$("vol").value);drag=false};
 $("vol").onpointercancel=()=>drag=false;
 let paired=false,preferRelay=false,wakeTimer;
+function weak(){
+  // Связь «тормозит», но соединение открыто: кнопки остаются рабочими, только меняем подпись.
+  if(!paired||!state)return;
+  $("status").textContent="Слабая связь…";
+}
 function restoring(){
   if(!paired)return;
   document.body.classList.remove("online");
@@ -268,15 +273,16 @@ function check(waking=false){
     return;
   }
   const age=Date.now()-last;
-  if(waking && age>8000){
+  if(waking && age>12000){
     clearTimeout(wakeTimer);
     wakeTimer=setTimeout(()=>{
       wakeTimer=null;
       if(!document.hidden && !ended && state)connect();
     },5500);
   }
-  if(age>30000 && !wakeTimer){connect();return}
-  if(age>9000 || !conn?.open)restoring();
+  if(age>45000 && !wakeTimer){connect();return}
+  if(!conn?.open)restoring();
+  else if(age>15000)weak();
   // Re-register an existing relay session after iOS suspends the tab.
   if(conn===relay && relay?.open && (waking || age>5500)){
     relay.send({hello:true,request:relay.client});

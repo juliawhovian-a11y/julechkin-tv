@@ -166,7 +166,7 @@
       code=randomID();
       const id="jtv-"+randomID(),room=randomID(),key=randomID();
       clearTimeout(timeout);
-      url=new URL("remote.html?v=3",location.href).href+"#"+[id,code,room,key].join(".");
+      url=new URL("remote.html?v=4",location.href).href+"#"+[id,code,room,key].join(".");
       $("rcEnd").textContent="Отключить";
       draw();
       let connecting=false;

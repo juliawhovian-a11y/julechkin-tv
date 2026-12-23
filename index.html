@@ -2786,7 +2786,7 @@ function dressValyusha(c){
 }
 function showWeather(done){
   const now=Date.now(), last=Number(store.get("lastWeatherBreak",0));
-  if (!weatherData || now-weatherData.at>30*60000 || (now>=last && now-last<50*60000)) return false;
+  if (!weatherData || now-weatherData.at>30*60000 || (now>=last && now-last<2*60*60000)) return false;
   const rows=weatherData.rows;
   if (rows.some(r=>r.daily.time[0]!==nowIn(r.timezone).day)) { weatherData=null; refreshWeather(); return false; }
   const panel=$("weatherBreak");

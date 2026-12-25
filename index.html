@@ -1279,6 +1279,20 @@ const WEEKDAY_GRID = {
   sunday: "sunday"
 };
 
+const NY_ZERO = Date.parse("2027-01-01T00:00:00+03:00");
+const NY_START = NY_ZERO-5*3600000;
+const NY_END = NY_ZERO+15000;
+const NY_EVE="2026-12-31", NY_DAY="2027-01-01";
+const nyFull=()=>Date.now()>=NY_ZERO-60000 && Date.now()<NY_END;
+const nyRows=[
+  ["19:00","Порараз Бирацца · Новогодний выпуск","video-23254851_456239689"],
+  ["20:30","Доктор Кто · Новогодний спецвыпуск","Доктор Кто: Новогодний спецвыпуск",0],
+  ["21:35","Южный парк · Рождественские классики","Южный парк","03x15"],
+  ["22:00","Гринч — похититель Рождества","video-227596514_456244154"],
+  ["23:45","Робоцып · Рождественский спецвыпуск","Робоцып","1x22"],
+  ["00:00","Южный парк · Рождественский марафон","Южный парк","01x10","02x16"],
+  ["00:45","Доктор Кто · Праздничная ночь","Доктор Кто: Новогодний спецвыпуск",1]
+];
 function makeTodayGrid(){
   // Меняем местами целые блоки, сохраняя число серий у каждой передачи.
   const day = minskWeekday();
@@ -1294,6 +1308,13 @@ function makeTodayGrid(){
   if (spider && heroes){
     [spider.time, heroes.time] = [heroes.time, spider.time];
     if (["tuesday", "thursday", "saturday"].includes(day)) spider.show = "Люди Икс";
+  }
+  const date=minskDateKey();
+  if(date===NY_EVE || date===NY_DAY){
+    const eve=date===NY_EVE;
+    const specials=nyRows.filter(([time])=>eve ? time>="19:00" : time<"01:30")
+      .map(([time,show,source,...parts])=>({time,show,count:parts.length||1,ny:true}));
+    return grid.filter(b=>eve ? b.time<"19:00" : b.time>="01:30").concat(specials).sort((a,b)=>a.time.localeCompare(b.time));
   }
   return grid.sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -1659,6 +1680,11 @@ for (const name of Object.keys(SHOWS)){
   if (eps[name].length === 0) problems.push(`«${name}»: нет ни одной рабочей ссылки`);
   else if (bad > 0) problems.push(`«${name}»: ${bad} ссылок не распознано, они пропущены`);
 }
+for(const [,name,source,...parts] of nyRows){
+  eps[name]=parts.length ? parts.map(id=>typeof id==="number" ? eps[source][id] :
+    eps[source].find(ep=>ep.title?.startsWith(id+" "))).filter(Boolean) : [parseVk(source)].filter(Boolean);
+}
+const checkpointKey=show=>nyRows.some(row=>row[1]===show)?"ny2027Checkpoint":"playbackCheckpoint";
 GRID.sort((a, b) => toMin(a.time) - toMin(b.time));
 for (const b of GRID){ if (!(b.show in eps)) problems.push(`В сетке указан неизвестный сериал «${b.show}»`); }
 
@@ -2033,9 +2059,13 @@ function startBlock(i){
 }
 
 // Какая серия пойдёт следующей (ничего не меняет). Повторяет выбор из startNext.
+function transitionSlot(){
+  const clock=pickBlockByClock();
+  return GRID[blockIdx]?.ny && GRID[clock]?.ny && blockIdx>clock ? blockIdx : clock;
+}
 function planNextEpisode(){
   if (queue.length) return { item: queue[0], idx: blockIdx, fromQueue: true };
-  const clockBlock = pickBlockByClock();
+  const clockBlock = transitionSlot();
   let target = clockBlock;
   if (clockBlock === blockIdx){
     const next = nextBlockInfo();
@@ -2046,11 +2076,12 @@ function planNextEpisode(){
 }
 
 function playNext(){
+  if(nyFull()){nyTick();return}
   clearTimeout(errTimer);
   hideAdIntros();
   const dayChanged = syncScheduleDay();
   // Проверяем сетку по Минску при каждом переходе между видео.
-  const clockBlock = pickBlockByClock();
+  const clockBlock = transitionSlot();
   if (dayChanged || clockBlock !== blockIdx){
     clearTimeout(scheduleTimer);
     startBlock(clockBlock);
@@ -2069,14 +2100,14 @@ let liveProbe = null;     // последняя известная позици�
 function saveLiveCheckpoint(){
   try{
     if (liveProbe && liveProbe.token === playToken && Number.isFinite(liveProbe.time) && liveProbe.time > 2)
-      store.set("playbackCheckpoint", { show: liveProbe.show, num: liveProbe.num, time: liveProbe.time });
+      store.set(checkpointKey(liveProbe.show), { show: liveProbe.show, num: liveProbe.num, time: liveProbe.time });
   }catch(e){}
 }
 window.addEventListener("pagehide", saveLiveCheckpoint);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveLiveCheckpoint(); });
 function checkpointTime(item){
   try{
-    const cp = store.get("playbackCheckpoint", null);
+    const cp = store.get(checkpointKey(item?.show), null);
     if (cp && item && cp.show === item.show && cp.num === item.num && Number.isFinite(cp.time) && cp.time > 2) return cp.time;
   }catch(e){}
   return 0;
@@ -2406,7 +2437,7 @@ function preloadNextEpisode(){
 function takeNextPlayable(){
   for (let guard = 0; guard < 12; guard++){
     if (queue.length === 0){
-      const clockBlock = pickBlockByClock();
+      const clockBlock = transitionSlot();
       let targetIdx = clockBlock;
       if (clockBlock === blockIdx){
         const next = nextBlockInfo();
@@ -2427,6 +2458,7 @@ function takeNextPlayable(){
 }
 
 function prepareFirstPlayer(){
+  if(nyFull() || document.body.classList.contains("live"))return;
   if (preparedFirstPlayer || movieDue()) return;
   blockIdx = pickBlockByClock();
   if (!queue.length && !startBlock(blockIdx)) return;
@@ -2488,6 +2520,7 @@ function prepareFirstPlayer(){
 }
 
 function startNext(userGesture = false){
+  if(nyFull()){nyTick();return}
   clearTimeout(errTimer);
   if (syncScheduleDay()) startBlock(pickBlockByClock());
   document.body.classList.remove("ad");
@@ -2575,7 +2608,7 @@ function startNext(userGesture = false){
         if (!Number.isFinite(current)) return;
         if (resumePending && current >= item.resumeAt - 8) resumePending = false;
         if (!resumePending && Math.abs(current - lastCheckpointTime) >= 5){
-          store.set("playbackCheckpoint", { show:item.show, num:item.num, time:current });
+          store.set(checkpointKey(item.show), { show:item.show, num:item.num, time:current });
           lastCheckpointTime = current;
         }
         liveProbe = { show:item.show, num:item.num, time:current, token };
@@ -2706,7 +2739,7 @@ function nextAd(){
 function markCurrentEpisodeComplete(){
   if (!currentItem) return;
   if (currentItem.counted){      // уже засчитана по 80% просмотра — повторно не двигаем
-    store.set("playbackCheckpoint", null);
+    store.set(checkpointKey(currentItem.show), null);
     currentItem = null;
     return;
   }
@@ -2715,7 +2748,7 @@ function markCurrentEpisodeComplete(){
     : currentItem.num % currentItem.total;
   advanceHolidaySpecialCursor(currentItem);
   store.set("ptr", ptr);
-  store.set("playbackCheckpoint", null);
+  store.set(checkpointKey(currentItem.show), null);
   currentItem = null;
 }
 
@@ -3330,6 +3363,7 @@ function movieWindowDay(t){
 }
 
 function movieDue(){
+  if (Date.now()>=NY_START && Date.now()<NY_ZERO+3600000) return false;
   if (!MOVIES.list.length) return false;
   const t = nowIn(MOVIES.timezone);
   const start = toMin(MOVIES.time);
@@ -3571,7 +3605,7 @@ function updateGuide(){
   if (heading) heading.textContent = `Программа передач · ${minskWeekdayLabel()}`;
   $("rows").innerHTML = GRID.map((b, i) =>
     `<div class="row ${i === blockIdx ? "cur" : ""}"><span class="t">${b.time}</span><span>${b.show}</span><span class="c">${b.count} ${plural(b.count)}</span></div>`
-  ).join("") + (MOVIES.list.length ? `<div class="row"><span class="t">${MOVIES.time}</span><span>${MOVIES.label || "КИНО В 21:00"}</span><span class="c">раз в день</span></div>` : "") + badRowsHtml();
+  ).join("") + (scheduleDateKey===NY_EVE ? '<div class="row"><span class="t">23:59</span><span>Обратный отсчёт · С Новым годом!</span><span class="c">Минск</span></div>' : MOVIES.list.length ? `<div class="row"><span class="t">${MOVIES.time}</span><span>${MOVIES.label || "КИНО В 21:00"}</span><span class="c">раз в день</span></div>` : "") + badRowsHtml();
 }
 
 function flashOverlay(){
@@ -3590,6 +3624,7 @@ function wake(){
 document.addEventListener("mousemove", () => { wake(); if (currentItem) flashOverlay(); });
 
 document.addEventListener("keydown", e => {
+  if(nyFull())return;
   const k = e.key.toLowerCase();
   if (k === "n" || k === "т"){
     if (bumperDone) skipBumper();
@@ -3628,6 +3663,11 @@ $("go").addEventListener("click", () => {
   document.body.classList.add("live");
   keepAwake();
   wake();
+  if(nyFull()){nyTick();return}
+  if(syncScheduleDay() || (GRID[pickBlockByClock()]?.ny && blockIdx!==pickBlockByClock())){
+    preparedFirstPlayer=null;queue=[]; $("stage").replaceChildren();
+  }
+  nyLast=Date.now();
 
   // If the hidden preloaded VK player is ready, start it. Otherwise,
   // startNext creates a fresh iframe with autoplay=1 directly on this click.
@@ -3642,6 +3682,111 @@ $("go").addEventListener("click", () => {
   }
   startNext(true);
 });
+
+// Minsk broadcast, 31 December 2026. The clock follows wall time even after tab suspension.
+let nyLast=Date.now(),nyShowing=false,nyFrame,nyText="";
+const nyPanel=document.createElement("div");
+nyPanel.id="ny2027";nyPanel.hidden=true;
+nyPanel.innerHTML=`<style>
+#ny2027{position:fixed;z-index:46;color:#fff4d5;pointer-events:none;font-family:Arial,sans-serif;text-align:center}
+#ny2027[hidden],body:not(.live) #ny2027{display:none}
+#ny2027.mini{right:3vw;bottom:7vh;background:#250e48ed;border:1px solid #ffd99280;border-radius:2em;padding:.6em 1.2em;font-size:clamp(12px,1.4vw,28px);font-weight:bold}
+#ny2027.mini :is(canvas,header,footer,section){display:none}
+#ny2027.full{inset:0;display:grid;place-items:center;align-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 110%,#ac296c 0%,#481470 42%,#180f42 80%)}
+body:has(#ny2027.full:not([hidden])) #rcOpen{opacity:0;pointer-events:none}
+#ny2027 canvas{position:absolute;inset:0;width:100%;height:100%}
+#ny2027 :is(header,section,strong,footer){position:relative;z-index:1}
+#ny2027 header{position:absolute;top:8vh;font-size:3vmin;font-weight:900;letter-spacing:.13em;color:#ffd476}
+#ny2027 section{font:bold italic 7vmin Georgia,serif;letter-spacing:-.045em}
+#ny2027.full strong{display:block;font:1000 38vmin/.98 Arial,sans-serif;letter-spacing:-.075em;padding-right:.075em;color:#ffe193;text-shadow:0 .018em #f58c44,0 .04em #cb3974,0 .065em #6c164b;transform:rotate(-4deg);font-variant-numeric:tabular-nums}
+#ny2027.full.party strong{font-size:min(33vmin,36vw)}
+#ny2027 footer{position:absolute;bottom:8vh;font-size:2.3vmin;letter-spacing:.24em;font-weight:700}
+</style><canvas></canvas><header>✦　JULECHKIN-TV　✦</header><section></section><strong></strong><footer></footer>`;
+document.body.append(nyPanel);
+function nySparkles(){
+  const c=nyPanel.querySelector("canvas"),g=c.getContext("2d");
+  const palette=["#ffd56b","#ff90bd","#88eadd","#fff8e9"];
+  function paint(){
+    if(!nyShowing)return;
+    const w=Math.min(1600,innerWidth),h=Math.round(w*innerHeight/innerWidth);
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    g.clearRect(0,0,w,h);
+    const t=(Date.now()-NY_ZERO)/1000;
+    for(let i=1;i<=100;i++){
+      const x=w*((i*.61803)%1), y=h*((i*.393+t*.025+5)%1);
+      const r=(i%7===0?11:3)*(.8+.35*Math.cos(i+3*t))*w/1300;
+      g.fillStyle=palette[i%4];g.beginPath();
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4,d=j%2?r*.27:r;
+        g.lineTo(x+d*Math.cos(a),y+d*Math.sin(a));
+      }
+      g.fill();
+    }
+    if(t>=0)for(let i=0;i<6;i++){
+      const f=(t*.72+i/6)%1,x=w*(i%2?.85:.15),y=h*(.18+.29*Math.floor(i/2));
+      g.globalAlpha=1-f;g.strokeStyle=palette[(i+Math.floor(t*.72+i/6))%4];g.lineWidth=3;
+      for(let k=0;k<32;k++){
+        const a=k*Math.PI/16+i,r=h*Math.sqrt(f)*(k%2?.18:.26);
+        g.beginPath();for(const q of [.82,1])g.lineTo(x+q*r*Math.cos(a),y+q*r*Math.sin(a)+h*f*f*.1);g.stroke();
+      }
+      g.globalAlpha=1;
+    }
+    nyFrame=requestAnimationFrame(paint);
+  }
+  paint();
+}
+function nyClear(){
+  saveLiveCheckpoint();++playToken;clearTimeout(errTimer);clearTimeout(scheduleTimer);
+  hideAdIntros();hideBumper();hideTapHint();bumperDone=null;
+  preparedFirstPlayer=tvPlayer=currentItem=liveProbe=null;queue=[];
+  $("stage").replaceChildren();document.body.classList.remove("ad");
+  $("bar").classList.remove("show");$("guide").classList.remove("show");
+}
+function nyTick(){
+  const now=Date.now(),prev=nyLast;nyLast=now;
+  const live=document.body.classList.contains("live");
+  const full=live&&nyFull(),left=Math.ceil((NY_ZERO-now)/1000);
+  if(nyShowing&&!full){nyShowing=false;cancelAnimationFrame(nyFrame)}
+  nyPanel.hidden=!live||now<NY_ZERO-600000||now>=NY_END;
+  if(!live){
+    nyPanel.className="";
+    if(nyFull()){$("go").disabled=false;$("go").textContent="▶ Включить эфир"}
+    return;
+  }
+  if(full){
+    if(!nyShowing){
+      nyClear();nyShowing=true;nySparkles();
+      if(document.fullscreenElement?.tagName==="IFRAME")document.exitFullscreen()?.catch(()=>{});
+    }
+    nyPanel.className=left>0?"full":"full party";
+    nyPanel.querySelector("section").textContent=left>0?"До Нового года":"С Новым годом!";
+    nyPanel.querySelector("footer").textContent=left>0?"31 ДЕКАБРЯ　✦　МИНСК":"1 ЯНВАРЯ　✦　МИНСК";
+    const val=left>0?String(left):"2027";
+    if(val!==nyText){
+      nyText=val;const num=nyPanel.querySelector("strong");num.textContent=val;
+      if(left<=10&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        num.animate?.([{scale:".83"},{scale:"1.07",offset:.5},{scale:"1"}],{duration:370});
+    }
+    return;
+  }
+  if(!nyPanel.hidden){
+    nyPanel.className="mini";
+    nyPanel.querySelector("strong").textContent="✦ До 2027　"+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  }
+  if((prev<NY_START&&now>=NY_START&&now<NY_ZERO) || (prev<NY_END&&now>=NY_END&&now<NY_ZERO+5400000)){
+    const same=now<NY_ZERO&&currentItem?.show===nyRows[0][1];
+    if(!same){nyClear();syncScheduleDay();startBlock(pickBlockByClock());startNext()}
+  }
+}
+function nyLoop(){
+  nyTick();
+  const ms=Date.now();
+  if(ms>=NY_END){document.removeEventListener("visibilitychange",nyTick);return}
+  const next=1005-ms%1000;
+  const delay=ms<NY_START-30000?30000:ms<NY_ZERO-61000?next:Math.min(200,next);
+  setTimeout(nyLoop,delay);
+}
+if(Date.now()<NY_END){nyLoop();document.addEventListener("visibilitychange",nyTick)}
 
 initBrand();
 refreshWeather();
@@ -3682,7 +3827,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-<script src="./tv-remote.js?v=6"></script>
+<script src="./tv-remote.js?v=7"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="./viewer-counter.js?v=5"></script>

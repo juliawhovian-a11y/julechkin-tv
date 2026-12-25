@@ -53,7 +53,7 @@
       t=Math.max(0,Math.floor(p.getCurrentTime()-from));
       d=Math.max(0,Math.floor((currentItem?.end||p.getDuration())-from));
     }catch(e){}
-    const title=!live()?"Эфир выключен":bumperDone?$("bpShow").textContent:intro()?($("weatherBreak").classList.contains("on")?"Котопогода":"Перебивка"):$("nowTitle").textContent;
+    const title=live()&&nyFull()?(Date.now()<NY_ZERO?"Обратный отсчёт":"С Новым годом!") : !live()?"Эфир выключен":bumperDone?$("bpShow").textContent:intro()?($("weatherBreak").classList.contains("on")?"Котопогода":"Перебивка"):$("nowTitle").textContent;
     return {type:"state",live:live(),title,detail:!live()?"Julechkin-TV":bumperDone?"Далее в эфире":intro()?"Перед рекламой":$("nowSub").textContent,
       ready:!$("go").disabled,paused,media:!!p,skip:ad()||!!bumperDone,volume:Math.round(tvLevel*100),muted:tvMuted,
       remaining:Math.max(0,Math.ceil((deadline-Date.now())/60000)),t,d,
@@ -96,8 +96,9 @@
   }
   function command(msg){
     const {cmd,value}=msg;
+    if(nyFull() && !["off","start","sleep","volume","mute","guide"].includes(cmd))return;
     if(cmd==="guide"){
-      send({type:"guide",day:minskWeekdayLabel(),rows:GRID.map((b,i)=>[b.time,b.show,hasEpisodes(b),i]),movie:[MOVIES.time,MOVIES.label]});
+      send({type:"guide",day:minskWeekdayLabel(),rows:GRID.map((b,i)=>[b.time,b.show,hasEpisodes(b),i]),movie:scheduleDateKey===NY_EVE?["23:59","Обратный отсчёт · С Новым годом!"]:[MOVIES.time,MOVIES.label]});
       return;
     }
     if(cmd==="start" && !live() && !$("go").disabled){$("go").click();return}

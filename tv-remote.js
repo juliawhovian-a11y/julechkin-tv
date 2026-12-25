@@ -53,6 +53,7 @@
       t=Math.max(0,Math.floor(p.getCurrentTime()-from));
       d=Math.max(0,Math.floor((currentItem?.end||p.getDuration())-from));
     }catch(e){}
+    if(radioOn)return {type:"state",live:true,ready:true,title:$("songName").textContent,detail:"Новогодняя дискотека",media:!nyFull(),paused:deck.paused,t:Math.floor(deck.currentTime),d:Math.floor(deck.duration)||0,volume:Math.round(tvLevel*100),muted:tvMuted,remaining:Math.max(0,Math.ceil((deadline-Date.now())/60000)),block:blockIdx};
     const title=live()&&nyFull()?(Date.now()<NY_ZERO?"Обратный отсчёт":"С Новым годом!") : !live()?"Эфир выключен":bumperDone?$("bpShow").textContent:intro()?($("weatherBreak").classList.contains("on")?"Котопогода":"Перебивка"):$("nowTitle").textContent;
     return {type:"state",live:live(),title,detail:!live()?"Julechkin-TV":bumperDone?"Далее в эфире":intro()?"Перед рекламой":$("nowSub").textContent,
       ready:!$("go").disabled,paused,media:!!p,skip:ad()||!!bumperDone,volume:Math.round(tvLevel*100),muted:tvMuted,
@@ -61,7 +62,7 @@
   }
   function send(data){if(link?.open)try{link.send(data)}catch(e){}}
   function stopCurrent(){
-    saveLiveCheckpoint();
+    stopRadio();saveLiveCheckpoint();
     try{player()?.pause()}catch(e){}
     ++playToken;
     clearTimeout(errTimer);clearTimeout(scheduleTimer);
@@ -86,7 +87,7 @@
     send(snapshot());
   }
   function volume(){
-    keepMuted=false;
+    radioVolume();keepMuted=false;
     const p=player();
     if(p)applyTVSound(p);
     for(const [id,base] of [["bumperMusic",BUMPER_MUSIC.volume],["adCatsAudio",.85]]){
@@ -98,7 +99,7 @@
     const {cmd,value}=msg;
     if(nyFull() && !["off","start","sleep","volume","mute","guide"].includes(cmd))return;
     if(cmd==="guide"){
-      send({type:"guide",day:minskWeekdayLabel(),rows:GRID.map((b,i)=>[b.time,b.show,hasEpisodes(b),i]),movie:scheduleDateKey===NY_EVE?["23:59","Обратный отсчёт · С Новым годом!"]:[MOVIES.time,MOVIES.label]});
+      send({type:"guide",day:minskWeekdayLabel(),rows:GRID.map((b,i)=>[b.time,guideName(b),hasEpisodes(b)&&!b.music,i]),movie:scheduleDateKey===NY_EVE?["23:59","Обратный отсчёт · С Новым годом!"]:[MOVIES.time,MOVIES.label]});
       return;
     }
     if(cmd==="start" && !live() && !$("go").disabled){$("go").click();return}
@@ -107,6 +108,12 @@
     }
     if(cmd==="mute"){tvMuted=!tvMuted;if(!tvMuted&&!tvLevel)tvLevel=.5;volume();return}
     if(!live())return;
+    if(radioOn){
+      if(cmd==="pause"){deck.pause();return}
+      if(cmd==="play"){deck.play().catch(()=>{});return}
+      if(cmd==="next"){nextSong();return}
+      if(cmd==="block"||cmd==="select")radioSkip=radioWindow();
+    }
     switch(cmd){
       case "off": powerOff();break;
       case "sleep": if([0,15,30,45,60,90].includes(value))sleep(value);break;

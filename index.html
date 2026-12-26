@@ -355,13 +355,12 @@
 </style>
 <button id="nySetup" hidden>♫ Новогодний плейлист</button>
 <dialog id="nyDialog"><h2>Новогодняя дискотека</h2>
-<p>31 декабря в 21:35 и с 23:45 до 00:45 по Минску. Выбери аудио или клипы на этом устройстве. Файлы останутся на нём до перезагрузки страницы.</p>
+<p>31 декабря в 21:35 и с 23:45 до 00:45 по Минску. Играют 21 клип из VK по порядку, первый клип звучит под куранты. Если хочешь, можно выбрать свои файлы с этого компьютера: они заменят клипы.</p>
 <input type="file" id="nyFiles" multiple accept="audio/*,video/*">
 <div id="nyStatus" style="font-size:14px;margin:-8px 0 14px;max-height:30vh;overflow:auto"></div>
 <label>Под куранты с 23:59<select id="nyPick" disabled><option>Сначала выбери файлы</option></select></label>
 <details><summary>Список из VK · 21 ссылка</summary><div id="nyList"></div>Для сверки порядка. Файлы проигрываются по имени, например 01, 02, 03.</details>
-<p>Без файлов в эфире останутся праздничные выпуски.</p>
-<button id="nyClose">Готово</button></dialog>
+<button id="nyVk" type="button">Вернуть клипы из VK</button> <button id="nyClose">Готово</button></dialog>
   <div id="startinfo"></div>
 </div>
 
@@ -3743,9 +3742,48 @@ const radioWindow=(t=Date.now())=>t>=NY_ZERO-145*60000&&t<NY_ZERO-120*60000?1:
 const midnightSong=()=>+$("nyPick").value||0;
 const musicReady=()=>songs.length && radioWindow() && radioSkip!==radioWindow();
 function radioVolume(){deck.volume=tvLevel;deck.muted=tvMuted||!tvLevel}
+let vkFrame=null,vkTimer=0,vkToken=0;
+function clearVk(){
+  ++vkToken;clearTimeout(vkTimer);
+  if(vkFrame){try{vkFrame.src="about:blank"}catch(e){}vkFrame.remove();vkFrame=null}
+}
+function radioFailed(){
+  if(!radioOn)return;
+  if(++failures>=songs.length){radioSkip=radioWindow();stopRadio();if(!nyFull()){startBlock(pickBlockByClock());startNext()}return}
+  nextSong();
+}
+// Клип из VK играет в обычном встроенном плеере: он сам переходит к следующему, а сломанный клип пропускает.
+function playVkClip(file){
+  const token=++vkToken,[oid,id]=file.vk.split("_");
+  const f=document.createElement("iframe");
+  f.src="https://vk.com/video_ext.php?oid="+oid+"&id="+id+"&hd=2&autoplay=1&js_api=1";
+  f.referrerPolicy="no-referrer";
+  f.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
+  f.allowFullscreen=true;
+  f.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:#000";
+  $("radioScreen").append(f);vkFrame=f;
+  let started=false,over=false;
+  const fail=()=>{if(token!==vkToken||!radioOn||over)return;over=true;radioFailed()};
+  const done=()=>{if(token!==vkToken||!radioOn||over)return;over=true;failures=0;nextSong()};
+  f.addEventListener("load",()=>{
+    try{
+      const p=VK.VideoPlayer(f);
+      p.on("inited",()=>applyTVSound(p));
+      p.on("started",()=>{started=true;failures=0;applyTVSound(p);$("nyPlay").hidden=true});
+      p.on("timeupdate",st=>{
+        const t=Number(st&&st.time),d=Number(st&&st.duration);
+        if(t>0.4)started=true;
+        if(d>5&&t>=d-0.6)done();
+      });
+      p.on("ended",done);
+      p.on("error",fail);
+    }catch(e){fail()}
+  },{once:true});
+  vkTimer=setTimeout(()=>{if(!started)fail()},25000);
+}
 function stopRadio(){
   if(!radioOn)return;
-  radioOn=false;deck.pause();deck.removeAttribute("src");deck.load();$("radioScreen").hidden=true;
+  radioOn=false;clearVk();deck.pause();deck.removeAttribute("src");deck.load();$("radioScreen").hidden=true;
 }
 function nextSong(special=false){
   if(!radioOn || !songs.length)return;
@@ -3758,6 +3796,8 @@ function nextSong(special=false){
   const file=songs[i];
   $("songName").textContent=file.title;
   $("songNo").textContent="ТРЕК "+String(i+1).padStart(2,"0")+"　/　"+songs.length;
+  clearVk();
+  if(file.vk){deck.pause();deck.removeAttribute("src");deck.hidden=true;$("nyPlay").hidden=true;playVkClip(file);return}
   deck.hidden=true;deck.src=file.url;radioVolume();$("nyPlay").hidden=true;
   deck.play().catch(e=>{if(e.name==="NotAllowedError")$("nyPlay").hidden=false});
 }
@@ -3783,6 +3823,17 @@ function initRadio(){
     a.target="_blank";a.rel="noopener noreferrer";a.textContent=String(i+1).padStart(2,"0");
     $("nyList").append(a);
   });
+  // По умолчанию играют 21 клип из VK (первый — под куранты). Свои файлы с компьютера можно выбрать вместо них.
+  function useVkClips(){
+    songs.forEach(s=>s.url&&URL.revokeObjectURL(s.url));
+    songs=nyRefs.map((r,i)=>({title:"Клип "+String(i+1).padStart(2,"0"),vk:r}));
+    $("nyPick").replaceChildren(...songs.map((s,i)=>new Option(s.title+(i?"":" · под куранты"),String(i))));
+    $("nyPick").selectedIndex=0;$("nyPick").disabled=false;
+    $("nySetup").textContent="♫ Новогодний эфир · "+songs.length+" клипов VK";
+    GRID=makeTodayGrid();updateGuide();cursor=0;featured=false;failures=radioSkip=0;
+  }
+  useVkClips();
+  $("nyVk").onclick=()=>{useVkClips();$("nyStatus").textContent="Включены клипы из VK. Первый играет под куранты.";nyOpen().then(db=>{if(db)db.transaction("f","readwrite").objectStore("f").clear()})};
   // Файлы запоминаются в самом браузере (IndexedDB), поэтому перезагрузка страницы их не стирает.
   const nyOpen=()=>new Promise(ok=>{
     try{
@@ -4008,7 +4059,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=43', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=44', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

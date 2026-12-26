@@ -355,12 +355,12 @@
 </style>
 <button id="nySetup" hidden>♫ Новогодний плейлист</button>
 <dialog id="nyDialog"><h2>Новогодняя дискотека</h2>
-<p>31 декабря в 21:35 и с 23:45 до 00:45 по Минску. Выбери аудио или клипы на этом устройстве. Файлы останутся на нём до перезагрузки страницы.</p>
+<p>31 декабря в 21:35 и с 23:45 до 00:45 по Минску. Играют 21 клип из VK по порядку, первый клип звучит под куранты. Если хочешь, можно выбрать свои файлы с этого компьютера: они заменят клипы.</p>
 <input type="file" id="nyFiles" multiple accept="audio/*,video/*">
+<div id="nyStatus" style="font-size:14px;margin:-8px 0 14px;max-height:30vh;overflow:auto"></div>
 <label>Под куранты с 23:59<select id="nyPick" disabled><option>Сначала выбери файлы</option></select></label>
 <details><summary>Список из VK · 21 ссылка</summary><div id="nyList"></div>Для сверки порядка. Файлы проигрываются по имени, например 01, 02, 03.</details>
-<p>Без файлов в эфире останутся праздничные выпуски.</p>
-<button id="nyClose">Готово</button></dialog>
+<button id="nyVk" type="button">Вернуть клипы из VK</button> <button id="nyClose">Готово</button></dialog>
   <div id="startinfo"></div>
 </div>
 
@@ -3742,9 +3742,48 @@ const radioWindow=(t=Date.now())=>t>=NY_ZERO-145*60000&&t<NY_ZERO-120*60000?1:
 const midnightSong=()=>+$("nyPick").value||0;
 const musicReady=()=>songs.length && radioWindow() && radioSkip!==radioWindow();
 function radioVolume(){deck.volume=tvLevel;deck.muted=tvMuted||!tvLevel}
+let vkFrame=null,vkTimer=0,vkToken=0;
+function clearVk(){
+  ++vkToken;clearTimeout(vkTimer);
+  if(vkFrame){try{vkFrame.src="about:blank"}catch(e){}vkFrame.remove();vkFrame=null}
+}
+function radioFailed(){
+  if(!radioOn)return;
+  if(++failures>=songs.length){radioSkip=radioWindow();stopRadio();if(!nyFull()){startBlock(pickBlockByClock());startNext()}return}
+  nextSong();
+}
+// Клип из VK играет в обычном встроенном плеере: он сам переходит к следующему, а сломанный клип пропускает.
+function playVkClip(file){
+  const token=++vkToken,[oid,id]=file.vk.split("_");
+  const f=document.createElement("iframe");
+  f.src="https://vk.com/video_ext.php?oid="+oid+"&id="+id+"&hd=2&autoplay=1&js_api=1";
+  f.referrerPolicy="no-referrer";
+  f.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
+  f.allowFullscreen=true;
+  f.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:#000";
+  $("radioScreen").append(f);vkFrame=f;
+  let started=false,over=false;
+  const fail=()=>{if(token!==vkToken||!radioOn||over)return;over=true;radioFailed()};
+  const done=()=>{if(token!==vkToken||!radioOn||over)return;over=true;failures=0;nextSong()};
+  f.addEventListener("load",()=>{
+    try{
+      const p=VK.VideoPlayer(f);
+      p.on("inited",()=>applyTVSound(p));
+      p.on("started",()=>{started=true;failures=0;applyTVSound(p);$("nyPlay").hidden=true});
+      p.on("timeupdate",st=>{
+        const t=Number(st&&st.time),d=Number(st&&st.duration);
+        if(t>0.4)started=true;
+        if(d>5&&t>=d-0.6)done();
+      });
+      p.on("ended",done);
+      p.on("error",fail);
+    }catch(e){fail()}
+  },{once:true});
+  vkTimer=setTimeout(()=>{if(!started)fail()},25000);
+}
 function stopRadio(){
   if(!radioOn)return;
-  radioOn=false;deck.pause();deck.removeAttribute("src");deck.load();$("radioScreen").hidden=true;
+  radioOn=false;clearVk();deck.pause();deck.removeAttribute("src");deck.load();$("radioScreen").hidden=true;
 }
 function nextSong(special=false){
   if(!radioOn || !songs.length)return;
@@ -3757,6 +3796,8 @@ function nextSong(special=false){
   const file=songs[i];
   $("songName").textContent=file.title;
   $("songNo").textContent="ТРЕК "+String(i+1).padStart(2,"0")+"　/　"+songs.length;
+  clearVk();
+  if(file.vk){deck.pause();deck.removeAttribute("src");deck.hidden=true;$("nyPlay").hidden=true;playVkClip(file);return}
   deck.hidden=true;deck.src=file.url;radioVolume();$("nyPlay").hidden=true;
   deck.play().catch(e=>{if(e.name==="NotAllowedError")$("nyPlay").hidden=false});
 }
@@ -3782,17 +3823,90 @@ function initRadio(){
     a.target="_blank";a.rel="noopener noreferrer";a.textContent=String(i+1).padStart(2,"0");
     $("nyList").append(a);
   });
-  $("nyFiles").onchange=e=>{
-    const files=Array.from(e.target.files).sort((a,b)=>a.name.localeCompare(b.name,"ru",{numeric:true}));
+  // По умолчанию играют 21 клип из VK (первый — под куранты). Свои файлы с компьютера можно выбрать вместо них.
+  function useVkClips(){
+    songs.forEach(s=>s.url&&URL.revokeObjectURL(s.url));
+    songs=nyRefs.map((r,i)=>({title:"Клип "+String(i+1).padStart(2,"0"),vk:r}));
+    $("nyPick").replaceChildren(...songs.map((s,i)=>new Option(s.title+(i?"":" · под куранты"),String(i))));
+    $("nyPick").selectedIndex=0;$("nyPick").disabled=false;
+    $("nySetup").textContent="♫ Новогодний эфир · "+songs.length+" клипов VK";
+    GRID=makeTodayGrid();updateGuide();cursor=0;featured=false;failures=radioSkip=0;
+  }
+  useVkClips();
+  $("nyVk").onclick=()=>{useVkClips();$("nyStatus").textContent="Включены клипы из VK. Первый играет под куранты.";nyOpen().then(db=>{if(db)db.transaction("f","readwrite").objectStore("f").clear()})};
+  // Файлы запоминаются в самом браузере (IndexedDB), поэтому перезагрузка страницы их не стирает.
+  const nyOpen=()=>new Promise(ok=>{
+    try{
+      const r=indexedDB.open("jtv-ny",1);
+      r.onupgradeneeded=()=>r.result.createObjectStore("f",{autoIncrement:true});
+      r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null);r.onblocked=()=>ok(null);
+    }catch(e){ok(null)}
+  });
+  const nyStore=async files=>{
+    const db=await nyOpen();if(!db)return false;
+    return new Promise(ok=>{
+      const tx=db.transaction("f","readwrite"),st=tx.objectStore("f");
+      st.clear();files.forEach(f=>st.add({name:f.name,type:f.type,blob:f}));
+      tx.oncomplete=()=>ok(true);tx.onerror=tx.onabort=()=>ok(false);
+    });
+  };
+  const nyRestore=async()=>{
+    const db=await nyOpen();if(!db)return [];
+    return new Promise(ok=>{
+      const r=db.transaction("f").objectStore("f").getAll();
+      r.onsuccess=()=>ok((r.result||[]).filter(x=>x&&x.blob).map(x=>
+        x.blob instanceof File?x.blob:new File([x.blob],x.name,{type:x.type||x.blob.type})));
+      r.onerror=()=>ok([]);
+    });
+  };
+  // Проверяем, что браузер вообще умеет открыть файл: так битый или неподдерживаемый трек не сломает эфир.
+  const nyProbe=file=>new Promise(ok=>{
+    const el=document.createElement(/^video\//.test(file.type)||/\.(mp4|webm|mov|m4v)$/i.test(file.name)?"video":"audio");
+    const url=URL.createObjectURL(file);let done=false;
+    const end=r=>{if(done)return;done=true;clearTimeout(t);el.removeAttribute("src");el.load();URL.revokeObjectURL(url);ok(r)};
+    const t=setTimeout(()=>end(false),10000);
+    el.preload="metadata";el.onloadedmetadata=()=>end(isFinite(el.duration)&&el.duration>0);el.onerror=()=>end(false);el.src=url;
+  });
+  async function nySetFiles(all,save){
+    const files=all.slice().sort((a,b)=>a.name.localeCompare(b.name,"ru",{numeric:true}));
     if(!files.length)return;
+    $("nyStatus").textContent="Проверяю файлы…";
+    const ok=[],lines=[];
+    for(const f of files){
+      const good=await nyProbe(f);
+      lines.push((good?"✓ ":"✗ ")+f.name+(good?"":" — браузер не открывает этот файл"));
+      if(good)ok.push(f);
+    }
+    $("nyStatus").innerHTML="";
+    lines.forEach(l=>{const d=document.createElement("div");d.textContent=l;if(l[0]==="✗")d.style.color="#ff9a9a";$("nyStatus").append(d)});
+    if(save)nyStore(files).then(saved=>{
+      const d=document.createElement("div");d.style.marginTop="6px";
+      d.textContent=saved?"Файлы сохранены в браузере: после перезагрузки страницы они останутся.":"Не получилось сохранить файлы в браузере: после перезагрузки выбери их снова.";
+      $("nyStatus").append(d);
+    });
+    if(!ok.length)return;
     songs.forEach(s=>URL.revokeObjectURL(s.url));
-    songs=files.map(f=>({title:f.name.replace(/\.[^.]+$/,""),url:URL.createObjectURL(f)}));
+    songs=ok.map(f=>({title:f.name.replace(/\.[^.]+$/,""),url:URL.createObjectURL(f)}));
+    const saved=localStorage.getItem("nyPick")||"";
     $("nyPick").replaceChildren(...songs.map((s,i)=>new Option(s.title,String(i))));
-    $("nyPick").selectedIndex=Math.max(0,songs.findIndex(s=>/abba|happy.new.year/i.test(s.title)));
+    let pick=songs.findIndex(s=>s.title===saved);
+    if(pick<0)pick=Math.max(0,songs.findIndex(s=>/abba|happy.new.year/i.test(s.title)));
+    $("nyPick").selectedIndex=pick;
     $("nyPick").disabled=false;
     $("nySetup").textContent="♫ Новогодний эфир · "+songs.length+" треков";
     GRID=makeTodayGrid();updateGuide();cursor=0;featured=false;failures=radioSkip=0;
-  };
+  }
+  $("nyPick").onchange=()=>{try{localStorage.setItem("nyPick",songs[+$("nyPick").value]?.title||"")}catch(e){}};
+  $("nyFiles").onchange=e=>nySetFiles(Array.from(e.target.files),true);
+  nyRestore().then(files=>{if(files.length)nySetFiles(files,false)}).catch(()=>{});
+  // Первое нажатие «Включить эфир» разрешает браузеру запускать музыку без новых нажатий.
+  $("go").addEventListener("click",()=>{
+    try{
+      deck.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+      deck.muted=true;const p=deck.play();if(p&&p.catch)p.catch(()=>{});
+      setTimeout(()=>{if(!radioOn){deck.pause();deck.removeAttribute("src");deck.load()}},300);
+    }catch(e){}
+  });
   deck.playsInline=true;$("radioScreen").prepend(deck);
   deck.onplaying=()=>{if(!radioOn)return;failures=0;deck.hidden=!deck.videoWidth;$("nyPlay").hidden=true};
   deck.onended=()=>nextSong();
@@ -3945,7 +4059,7 @@ loadYouTubePlaylistSources().catch(error => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js?v=42', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=44', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch (err) { console.warn('PWA service worker:', err); }
   });

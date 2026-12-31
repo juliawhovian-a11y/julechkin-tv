@@ -1292,7 +1292,7 @@ const nyRows=[
   ["22:30","Гринч — похититель Рождества","video-227596514_456244154"],
   ["23:45","Рождественские выпуски","mix",0,1,2],
   ["00:00","Праздничное видео · 1 января","video-229485578_456239406"],
-  ["00:30","Доктор Кто · Праздничная ночь","Доктор Кто: Новогодний спецвыпуск",1]
+  ["02:00","Доктор Кто · Праздничная ночь","Доктор Кто: Новогодний спецвыпуск",1]
 ];
 function makeTodayGrid(){
   // Меняем местами целые блоки, сохраняя число серий у каждой передачи.
@@ -1313,10 +1313,10 @@ function makeTodayGrid(){
   const date=minskDateKey();
   if(date===NY_EVE || date===NY_DAY){
     const eve=date===NY_EVE;
-    const specials=nyRows.filter(([time])=>eve ? time>="19:00" : time<"01:30")
+    const specials=nyRows.filter(([time])=>eve ? time>="19:00" : time<"03:00")
       .map(([time,show,source,...parts])=>({time,show,count:parts.length||1,ny:true}));
     for(const b of grid)if(b.show==="Южный парк" && eve)b.show="Футурама";
-    return grid.filter(b=>eve ? b.time<"19:00" : b.time>="01:30").concat(specials).sort((a,b)=>a.time.localeCompare(b.time));
+    return grid.filter(b=>eve ? b.time<"19:00" : b.time>="03:00").concat(specials).sort((a,b)=>a.time.localeCompare(b.time));
   }
   return grid.sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -3802,7 +3802,7 @@ function nyTick(){
   if(prev<mixStart && now>=mixStart && now<NY_ZERO && !currentItem?.christmas){
     nyClear();syncScheduleDay();startBlock(pickBlockByClock());startNext();return;
   }
-  if((prev<NY_START&&now>=NY_START&&now<NY_ZERO) || (prev<NY_END&&now>=NY_END&&now<NY_ZERO+5400000)){
+  if((prev<NY_START&&now>=NY_START&&now<NY_ZERO) || (prev<NY_END&&now>=NY_END&&now<NY_ZERO+7200000)){
     const same=now<NY_ZERO&&currentItem?.show===nyRows[0][1];
     if(!same){nyClear();syncScheduleDay();startBlock(pickBlockByClock());startNext()}
   }
